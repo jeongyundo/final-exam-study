@@ -151,7 +151,7 @@ const guidedContinue=el('button','act primary','다음 학습 계속하기');gui
 const hardContinue=el('button','act ghost','하드 난이도 도전');hardContinue.id='hard-continue';hardContinue.type='button';hardContinue.hidden=true;guidedContinue.after(hardContinue);
 const guidedStatus=el('section','guided-question-status');guidedStatus.id='guided-question-status';guidedStatus.hidden=true;$('#q-body').before(guidedStatus);
 const answerDock=el('section','answer-dock');answerDock.id='answer-dock';answerDock.hidden=true;answerDock.setAttribute('aria-label','다음 문제로 이동');$('#q-fb').after(answerDock);
-function resetAnswerDock(){const b=$('#q-next');if(b)$('#scr-q>.row-act').appendChild(b);answerDock.hidden=true;answerDock.replaceChildren();document.body.classList.remove('answer-reviewed','passage-review');}
+function resetAnswerDock(){const b=$('#q-next');if(b)$('#scr-q>.row-act').appendChild(b);answerDock.hidden=true;delete answerDock.dataset.result;answerDock.replaceChildren();document.body.classList.remove('answer-reviewed','passage-review');}
 function showAnswerDock(){answerDock.hidden=false;document.body.classList.add('answer-reviewed');answerDock.appendChild($('#q-next'));}
 let audioContext=null,hitTimer=null,autoNextTimer=null,cancelAutoNext=null;
 let studySession=null,studyQuizPause=null,studyDialog=null,pendingStudyAction=null,studyReturnNoticeUntil=0;
@@ -599,7 +599,7 @@ async function loadCloudHistory(){
 }
 
 /* ---- 시작 화면 ---- */
-function show(id){ if(pilotActive){pilotView?.destroy();pilotView=null;pilotActive=false;document.body.classList.remove('socratic-active');}closeTimeDecision();clearAutoNext();resetAnswerDock();document.getElementById('time-help')?.remove();document.body.classList.remove('quick-comparison');clearTimeSignal();++prefetchTicket;clearAutoNext();effect.classList.remove('playing');clearTimeout(hitTimer);document.body.classList.remove('split-question');document.body.classList.toggle('units-home',!!options.units&&id==='#scr-start');document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on')); $(id).classList.add('on'); paintHomeworkProgress(); window.scrollTo(0,0); }
+function show(id){ if(pilotActive){pilotView?.destroy();pilotView=null;pilotActive=false;document.body.classList.remove('socratic-active');}closeTimeDecision();clearAutoNext();resetAnswerDock();document.getElementById('time-help')?.remove();document.body.classList.remove('quick-comparison');clearTimeSignal();++prefetchTicket;clearAutoNext();effect.classList.remove('playing');clearTimeout(hitTimer);document.body.classList.remove('split-question','duo-run');document.body.classList.toggle('units-home',!!options.units&&id==='#scr-start');document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on')); $(id).classList.add('on'); paintHomeworkProgress(); window.scrollTo(0,0); }
 function renderStart(){
   renderAdventure();
   homeGameState=game.state();
@@ -731,40 +731,52 @@ function diagnosisLeft(du){const from=du.meta.homeworkFrom,state=loadDiagnosis(d
 const diagnosisPendingOf=du=>!!(global.HomeworkDiagnosis&&du.groups.length&&du.meta.homeworkFrom&&koreaDay()>=du.meta.homeworkFrom&&diagnosisLeft(du).length);
 // 숙제가 여럿 남았으면 새로 낸(homeworkFrom이 늦은) 숙제부터 낸다. 날짜가 같으면 단원 순서대로.
 const diagnosisPending=()=>diagnosisUnits.filter(diagnosisPendingOf).sort((a,b)=>b.meta.homeworkFrom.localeCompare(a.meta.homeworkFrom))[0];
-// 한 번에 풀던 판이 남아 있으면 본문제를 몇 개 풀었는지 센다. 판은 셋트 순서대로 셋트의 출제 내용 수만큼 이어 붙어 있다.
+// 판의 본문제 칸을 셋트별로 나눈다. 한 번에 풀기 판은 셋트 순서대로 셋트의 출제 내용 수만큼 이어 붙어 있다.
+function diagnosisBounds(du,plan){let at=0;return (plan.group==='all'?plan.groups||[]:[plan.group]).map(id=>{const n=plan.group==='all'?du.groups.find(x=>x.id===id)?.count||0:plan.slots.length,b={id,from:at,to:at+n};at+=n;return b;});}
+// 한 번에 풀던 판이 남아 있으면 본문제를 몇 개 풀었는지 센다.
 function diagnosisProgress(du){
  const plan=diagnosisGroup(loadDiagnosis(du),'all').current?.ten,saved=plan&&loadRun(diagnosisSetId(du,'all','ten'));
  if(!saved)return null;
- const answered=new Set((saved.logs||[]).map(l=>l.qid)),done=plan.slots.map(s=>answered.has(s.main));let at=0;
- const groups=new Map((plan.groups||[]).map(id=>{const n=du.groups.find(x=>x.id===id)?.count||0,part=done.slice(at,at+n);at+=n;return [id,part.filter(Boolean).length];}));
+ const answered=new Set((saved.logs||[]).map(l=>l.qid)),done=plan.slots.map(s=>answered.has(s.main));
+ const groups=new Map(diagnosisBounds(du,plan).map(b=>[b.id,done.slice(b.from,b.to).filter(Boolean).length]));
  return {done:done.filter(Boolean).length,total:plan.slots.length,groups};
 }
-function renderDiagnosisHomework(du,home){
- const left=diagnosisLeft(du),count=left.reduce((n,g)=>n+g.count,0),prog=diagnosisProgress(du),card=el('section','guided-next diagnosis-homework');card.id='diagnosis-homework';
- card.append(el('small','','선생님이 정한 숙제'),el('h3','',diagnosisName(du)+' · 진단 '+du.groups.length+'셋트'),
-  el('p','','버튼 하나로 남은 셋트를 이어서 한 번에 풀어요. 틀리면 확인 문제가 나오고, 처음에 틀린 문제는 끝에서 맞힐 때까지 다시 풀어요.'),
-  el('p','diagnosis-line',du.groups.map(g=>!left.includes(g)?g.name+' '+g.count+'문제 ✓':prog?.groups.has(g.id)?g.name+' '+prog.groups.get(g.id)+'/'+g.count+(prog.groups.get(g.id)===g.count?' ✓':''):g.name+' '+g.count+'문제').join(' · ')));
- if(prog){const bar=el('progress','learning-progress');bar.max=prog.total;bar.value=prog.done;bar.setAttribute('aria-label','푼 본문제 '+prog.done+' / '+prog.total);card.append(bar,el('p','diagnosis-line','지금까지 본문제 '+prog.done+' / '+prog.total+' 풀었어요. 이어서 '+(prog.total-prog.done)+'문제 남았어요.'));}
- const label=prog?'숙제 이어 하기 · 남은 '+(prog.total-prog.done)+'문제':'숙제로 시작하기 · 전체 '+count+'문제';
- const b=el('button','act primary',label);b.type='button';b.id='diagnosis-homework-start';b.onclick=()=>launchStudy('homework',()=>startDiagnosis(du,'all','ten'));
- card.appendChild(b);home.appendChild(card);
-}
-function renderDiagnosisCard(du,home){
- if(!global.HomeworkDiagnosis||!du.groups.length)return;
- const state=loadDiagnosis(du),card=el('section','hard-course unlocked diagnosis-course');card.id='diagnosis-course-'+du.unit.id;
- card.append(el('small','',(du.unit.subject||'시범')+' · 진단 셋트'),el('h3','',diagnosisName(du)+' · 왜 틀리는지 알아보기'),el('p','',(du.unit.subject?'장면 묶음':'학습 경로 셋트')+'마다 그 부분 내용을 물어요. 틀리면 그 문장에 든 함정마다 확인 문제가 나와요. 갈래를 모두 맞히면 +1로 만회하고, 처음에 틀린 문제는 판 끝에서 맞힐 때까지 다시 풀어요.'));
- // 맨 위 줄은 전체를 한 번에 푸는 판, 아래는 셋트별 판.
- for(const g of [{id:'all',name:'전체',count:du.groups.reduce((n,x)=>n+x.count,0)},...du.groups]){
-  const s=diagnosisGroup(state,g.id),last=s.last,row=el('div','diagnosis-set'),key=g.id==='all'?'all-'+du.unit.id:g.id;row.dataset.group=g.id;
-  const prog=g.id==='all'&&diagnosisProgress(du);
-  row.appendChild(el('p','diagnosis-line',g.name+' · '+g.count+'문제'+(prog?' · 이어 푸는 중 '+prog.done+'/'+prog.total:'')+(last?' · 지난 판 처음에 맞힘 '+last.first+'/'+last.max+' · 만회까지 '+last.got+'점':'')));
-  const add=(label,id,mode,primary)=>{const b=el('button','act '+(primary?'primary':'ghost'),label);b.type='button';b.id=id;b.onclick=()=>continueStudy(()=>startDiagnosis(du,g.id,mode));row.appendChild(b);};
-  const resumeTen=s.current?.ten&&loadRun(diagnosisSetId(du,g.id,'ten')),resumeReview=s.current?.review&&loadRun(diagnosisSetId(du,g.id,'review')),misses=last?last.slots.filter(x=>!x.first).length:0;
-  add(resumeTen?'이어 풀기':g.id==='all'?'한 번에 풀기':'풀기','diagnosis-start-'+key,'ten',g.id==='all');
-  if(resumeReview||misses)add(resumeReview?'복습 이어 풀기':'틀린 '+misses+'문제 다른 유형으로 복습','diagnosis-review-'+key,'review');
-  card.appendChild(row);
+// 셋트를 마친 적이 있거나, 한 번에 풀던 판에서 그 셋트 본문제를 다 풀었으면 '완료'로 보인다.
+const diagnosisGroupDone=(du,state,prog,g)=>!!(diagnosisGroup(state,g.id).doneDays||[]).length||prog?.groups.get(g.id)===g.count;
+/* 첫 화면 '길': 한 걸음 학습(steps.html)과 같은 모양. 단원마다 띠 하나, 셋트마다 동그라미 하나. 숙제는 띠의 큰 버튼으로 한 번에 이어 푼다. */
+const DUO_COLORS=[['#2e9160','#1f6f48'],['#3d8bd9','#2866a8'],['#8a63d2','#6443a6'],['#e07a3c','#b3581f']];
+function renderDiagnosisPath(home){
+ if(!global.HomeworkDiagnosis)return;
+ const first=diagnosisPending(),pending=diagnosisUnits.filter(diagnosisPendingOf).sort((a,b)=>b.meta.homeworkFrom.localeCompare(a.meta.homeworkFrom));
+ const list=[...pending,...diagnosisUnits.filter(x=>!pending.includes(x))].filter(x=>x.groups.length);if(!list.length)return;
+ const wrap=el('section','duo-path');wrap.id='duo-path';wrap.setAttribute('aria-label','진단 셋트 길');
+ for(const du of list){
+  const [c,cd]=DUO_COLORS[diagnosisUnits.indexOf(du)%DUO_COLORS.length],state=loadDiagnosis(du),prog=diagnosisProgress(du),homework=pending.includes(du),left=homework?diagnosisLeft(du):[];
+  const done=g=>diagnosisGroupDone(du,state,prog,g),sec=el('section','duo-unit'+(homework?' homework':''));sec.id='diagnosis-course-'+du.unit.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
+  const banner=el('div','duo-banner');if(du===first)banner.id='diagnosis-homework';
+  if(homework)banner.append(el('em','duo-pill',du===first?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
+  banner.append(el('small','',diagnosisName(du)+' · '+du.groups.filter(done).length+' / '+du.groups.length+' 완료'),el('strong','',(du.unit.readings||[]).join(' · ')||du.unit.title||diagnosisName(du)));
+  if(prog){const bar=el('progress','duo-progress');bar.max=prog.total;bar.value=prog.done;bar.setAttribute('aria-label','푼 본문제 '+prog.done+' / '+prog.total);banner.append(bar,el('span','duo-line','지금까지 본문제 '+prog.done+' / '+prog.total+' 풀었어요. 이어서 '+(prog.total-prog.done)+'문제 남았어요.'));}
+  const count=(homework?left:du.groups).reduce((n,g)=>n+g.count,0),go=el('button','duo-go',prog?(homework?'숙제 이어 하기':'한 번에 풀기 이어 하기')+' · 남은 '+(prog.total-prog.done)+'문제':homework?'숙제로 시작하기 · 전체 '+count+'문제':'전체 한 번에 풀기 · '+count+'문제');
+  go.type='button';go.id=du===first?'diagnosis-homework-start':'diagnosis-start-all-'+du.unit.id;go.onclick=()=>homework?launchStudy('homework',()=>startDiagnosis(du,'all','ten')):continueStudy(()=>startDiagnosis(du,'all','ten'));banner.appendChild(go);
+  const path=el('div','duo-steps'),wave=[0,46,72,46,0,-46,-72,-46];let nowSet=false;
+  du.groups.forEach((g,i)=>{
+   const isDone=done(g),part=prog?.groups.get(g.id),pin=left.includes(g)&&!isDone,now=!isDone&&!nowSet;if(now)nowSet=true;
+   const step=el('div','duo-step'+(now?' now':'')),b=el('button','duo-node'+(isDone?' done':''),isDone?'★':String(i+1));step.style.setProperty('--x',wave[i%wave.length]+'px');
+   b.type='button';b.dataset.group=g.id;b.setAttribute('aria-label',g.name+' '+g.count+'문제'+(isDone?' · 완료':part?' · '+part+'문제 풀었음':'')+(pin?' · 오늘 숙제':''));b.onclick=()=>diagnosisSheet(du,g);
+   step.append(b,el('span','duo-name',g.name+(pin?' 📌':'')),el('span','duo-sub',isDone?'완료':part?part+' / '+g.count+' 푸는 중':g.count+'문제'));path.appendChild(step);
+  });
+  sec.append(banner,path);wrap.appendChild(sec);
  }
- home.appendChild(card);
+ home.appendChild(wrap);
+}
+// 동그라미를 누르면: 그 셋트만 따로 푸는 판(셋트별 기록), 틀린 문제 복습.
+function diagnosisSheet(du,g){
+ const s=diagnosisGroup(loadDiagnosis(du),g.id),last=s.last,resumeTen=s.current?.ten&&loadRun(diagnosisSetId(du,g.id,'ten')),resumeReview=s.current?.review&&loadRun(diagnosisSetId(du,g.id,'review')),misses=last?last.slots.filter(x=>!x.first).length:0;
+ const go=mode=>()=>{closeStudyDialog();continueStudy(()=>startDiagnosis(du,g.id,mode));},actions=[[resumeTen?'이 셋트 이어 풀기':'이 셋트만 풀기 · '+g.count+'문제',go('ten'),true]];
+ if(resumeReview||misses)actions.push([resumeReview?'복습 이어 풀기':'틀린 '+misses+'문제 다른 유형으로 복습',go('review'),false]);
+ actions.push(['닫기',closeStudyDialog,false]);
+ openStudyDialog('diagnosis-set',diagnosisName(du)+' · '+g.name,(g.title?g.title+' · ':'')+g.count+'문제'+(last?' · 지난 판 처음에 맞힘 '+last.first+'/'+last.max:'')+'. 틀리면 같은 함정이 든 확인 문제가 나오고, 처음에 틀린 문제는 끝에서 맞힐 때까지 다시 나와요.',actions);
 }
 function paintDiagnosisResult(du){
  const D=global.HomeworkDiagnosis,plan=run.set.diagnosisPlan,gid=plan.group,result=D.score(plan,run.logs),state=loadDiagnosis(du),g=diagnosisGroup(state,gid),wasPending=!!diagnosisPending();
@@ -802,7 +814,7 @@ function renderGuidedHome(){
  $('#page-title').textContent='기말고사 깨부수기';$('#page-intro').textContent='한 챕터씩 깃발을 세워요. 본문 모험과 마지막 복습으로 24문항 중 20문항을 노려 봐요!';
  const home=el('section','guided-home');home.id='guided-home';
  if(daily){const today=daily.snapshot(),card=el('section','guided-next');card.id='daily-homework-goal';card.append(el('h3','','오늘의 숙제 · '+today.date),el('p','',dailyText(today)));home.appendChild(card);}
- const homeworkDu=diagnosisPending();if(homeworkDu)renderDiagnosisHomework(homeworkDu,home);
+ renderDiagnosisPath(home);
  const ladder=el('ol','exam-ladder');model.steps.forEach((step,i)=>{const item=el('li','exam-step'+(step.id===current.id?' current':'')+(step.done?' done':''));item.dataset.examStep=step.id;if(step.id===current.id)item.setAttribute('aria-current','step');item.append(el('span','step-number',String(i+1)),el('strong','',step.id+'단원'),el('small','',step.done?'본문 클리어':step.ready?(step.id===current.id?'모험 중':'다음 월드'):'준비 중'));ladder.appendChild(item);});home.appendChild(ladder);
  renderPilotHome(home,model.next);
  renderStageMap(model,home);
@@ -822,12 +834,14 @@ function renderGuidedHome(){
   actions.append(button,classButton);card.append(actions,el('p','study-mode-guide',daily?'오늘의 문단 목표 또는 학습 시간 목표를 채우면 알려 드려요. 풀던 문제는 계속 풀 수 있어요.':'숙제: 전체화면 · 30분 달성 안내 · 탭 이동 알림 / 수업: 숙제용 제한 없이 진행'));home.appendChild(card);
  }else home.appendChild(el('p','guided-complete',model.phase==='complete'?'본문과 보충 복습까지 완주! 이제 24문항 중 20문항 목표에 도전해 봐요.':'다음 '+current.id+'단원 자료를 준비 중이에요. 준비되면 모험이 자동으로 이어집니다.'));
  renderHardCourses(model,home);
- for(const du of diagnosisUnits)renderDiagnosisCard(du,home);
  const rewards=el('details','journey-rules');rewards.append(el('summary','','상자와 예상 정답률은 어떻게 올라가나요?'),el('p','','현재 단원과 전체 코스 각각 복습 포함 진행률 60%에서 상자 누적 1개, 85%에서 2개, 100%에서 3개를 받아요. 새 단계에 오른 만큼만 지급해요. 정답률은 단계 전에도 조금씩 표시돼요.'),el('p','','단원 예상치는 본문 진도를 3/4(75%) 목표에 연속 환산해요. 전체는 일곱 단원의 본문으로 18/24, 마지막 보충과 복습으로 2/24를 더해 20/24 목표에 도달하는 학습 지표예요. 실제 연습 정답률은 별도로 표시해요.'));home.appendChild(rewards);
  const supplements=el('details','supplement-world');supplements.id='supplement-world';supplements.append(el('summary','','맨 마지막 코스 · 단원별 보충 자료'),el('p','','본문 일곱 월드를 먼저 지나고 비판적 읽기·인문·예술 개념과 남겨 둔 유형 복습을 차례로 정리해요. 기존 기록은 유지됩니다.'));
  for(const u of model.steps){const row=el('p');row.append(el('strong','',u.id+'단원 보충 자료'),el('span','',u.ready?(u.supplementDone?' · 복습 완료':' · 본문 코스 뒤에 공부해요'):' · 자료 준비 중'));supplements.appendChild(row);}home.appendChild(supplements);
  if(options.testMode){const manual=el('button','act ghost','문제를 골라서 테스트');manual.id='test-open-library';manual.type='button';manual.onclick=()=>{manualSelection=true;renderStart();};home.appendChild(manual);}
- if(!game.state().chests)chestControl(home);box.appendChild(home);
+ if(!game.state().chests)chestControl(home);
+ // 예전 첫 화면(본문 모험)은 길 아래 접어 둔다. 진단 셋트가 없는 화면이면 그대로 펼친다.
+ if(home.querySelector('#duo-path')){const old=el('details','old-journey');old.id='old-journey';old.appendChild(el('summary','','본문 모험 · 기말고사 깨부수기 (예전 화면)'));old.append(...[...home.children].filter(n=>!n.matches('#daily-homework-goal,#duo-path')));home.appendChild(old);}
+ box.appendChild(home);
 }
 function paintGuidedStatus(){guidedStatus.hidden=!guidedActive();if(!guidedActive())return;const model=learningState(),s=journeyUnit(model),chapter=journeyChapter(s),hard=isHardSet(run.set);const gains=awardJourneyRewards(model);
  // 문제 위 한 줄만 쓴다. 단원 진행·예상 정답률은 첫 화면에 있고, 진단 셋트는 챕터와 상관없어 챕터 표시도 뺀다.
@@ -1082,10 +1096,31 @@ function arrangeShortComparison(q,body){
   for(const node of [...body.children]){if(node.matches('.passage'))left.appendChild(node);else if(node.matches('.ask,.claim,.picks'))right.appendChild(node);}
   grid.append(left,right);body.appendChild(grid);
 }
+const DUO_MASCOT=mood=>`<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="110" rx="34" ry="6" fill="#0001"/><path d="M60 22c-8-16-26-14-28-2 12-4 20 0 28 2z" fill="#2e9160"/><path d="M60 22c6-14 22-16 28-6-12-2-20 2-28 6z" fill="#49b07c"/><rect x="18" y="26" width="84" height="80" rx="34" fill="#f2b33d"/><rect x="18" y="26" width="84" height="80" rx="34" fill="none" stroke="#c98a17" stroke-width="4"/><circle cx="44" cy="62" r="9" fill="#fff"/><circle cx="76" cy="62" r="9" fill="#fff"/><circle cx="${mood==='sad'?44:46}" cy="${mood==='sad'?65:62}" r="4.5" fill="#1d2b25"/><circle cx="${mood==='sad'?76:78}" cy="${mood==='sad'?65:62}" r="4.5" fill="#1d2b25"/><path d="${mood==='sad'?'M48 88q12-9 24 0':mood==='happy'?'M46 80q14 16 28 0z':'M49 82q11 8 22 0'}" fill="${mood==='happy'?'#b3581f':'none'}" stroke="#b3581f" stroke-width="4" stroke-linecap="round"/></svg>`;
+// 진단 셋트 풀이는 한 걸음 학습 레슨 모양: 마스코트 말풍선, 셋트마다 하트 5개, 답하면 아래 초록·빨강 띠. 숙제라 하트가 다 떨어져도 막지 않는다.
+function duoHearts(q){
+ const plan=run.set.diagnosisPlan,du=diagnosisFor(run.set);if(!du)return 5;
+ const bounds=diagnosisBounds(du,plan),groupAt=x=>{const i=plan.slots.findIndex(s=>s.main===(x.redoOf||x.chainOf||x.id));return bounds.findIndex(b=>i>=b.from&&i<b.to);};
+ const items=new Map(run.list.map(x=>[x.id,x])),at=groupAt(q);
+ return Math.max(0,5-run.logs.filter(l=>!l.ok&&items.has(l.qid)&&groupAt(items.get(l.qid))===at).length);
+}
+function paintDuoHearts(q){const top=$('#scr-q>.top');let h=top.querySelector('.duo-hearts');if(!h){h=el('span','duo-hearts');top.appendChild(h);}const n=duoHearts(q);h.textContent='❤ '+n;h.setAttribute('aria-label','이 셋트 남은 하트 '+n);}
+function paintDuoQuestion(q){
+ const claim=$('#q-body .question-answer .claim');if(!claim)return;
+ const say=el('div','duo-say'),streak=run.logs.reduce((n,l)=>l.ok?n+1:0,0);say.innerHTML=DUO_MASCOT('');
+ say.appendChild(el('p','duo-bubble',q.redoOf?'아까 틀린 문장이에요. 다시 볼까요?':q.chainOf?'확인 문제예요. 비슷한 함정이 있을까요?':streak>=3?streak+'연속 정답! 이 문장도 지문과 같을까요?':'이 문장, 지문과 같을까요?'));
+ claim.before(say);paintDuoHearts(q);
+}
+function paintDuoResult(q,ok,streak,timedOut){
+ answerDock.dataset.result=ok?'ok':'no';const box=el('div','duo-result');
+ box.append(el('strong','',ok?(streak>=3?'정답! '+streak+'연속':'정답이에요!'):timedOut?'시간이 다 됐어요. 정답은 '+q.answer:q._unknown?'정답은 '+q.answer+'예요':'아쉬워요. 정답은 '+q.answer),el('p','',q.answer==='X'?'지문과 다른 곳이 있어요. 근거는 지문의 형광펜 문장에서 확인해요.':'지문과 뜻이 같은 문장이에요. 근거는 지문의 형광펜 문장이에요.'));
+ answerDock.prepend(box);paintDuoHearts(q);
+}
 function renderQ(){
   paintHomeworkProgress();
   closeTimeDecision();clearAutoNext();resetAnswerDock();
   document.body.classList.remove('split-question','evidence-stage','evidence-reviewed','quick-comparison');
+  document.body.classList.toggle('duo-run',!!run.set.diagnosisPlan);
   paintGuidedStatus();
   clearTimeSignal();
   clearAutoNext();
@@ -1235,6 +1270,7 @@ function renderQ(){
   placeReadingControl();placeAnswerSupport(q);
   if(q.highlightEvidence)markReadingEvidence(q);
   applyChoiceHelp(q);
+  if(run.set.diagnosisPlan)paintDuoQuestion(q);
   if(restored?.hintUsed){q._restoringHint=true;$('#use-hint').disabled=false;$('#use-hint').click();q._restoringHint=false;}
   // An evidence stage means the problem answer was already correct, even if its wording was edited.
   if(restored?.evidence){
@@ -1724,6 +1760,7 @@ function submit(forceTimeout){
                  : q.answer,
                score, max:q.max, sec, timedOut, hinted:!!q._hintUsed||!!q._choiceHelpUsed, answerCorrect:!timedOut&&(q.type==='ox'||q.type==='mc')?q._picked===q.answer:undefined, problemAnswer:q._unknown?'모름':q._picked||undefined, unknown:!!q._unknown,reviewMode:q._evidenceOnlyReview?'evidence-only':run.retry?'full':undefined, evidence:evidenceResult||undefined, at:stamp(now),atMs:now.getTime()};
   run.logs.push({...log, sent:q.sent||q.changed||q.a||'', why:q.why||'', ok});
+  if(run.set.diagnosisPlan)paintDuoResult(q,ok,streak,timedOut);
   saveRun(run.idx+1);
   paintGuidedStatus();
   enqueue(log);

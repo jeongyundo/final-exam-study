@@ -582,7 +582,7 @@ body.socratic-active #question-help {display:none!important}
 
 .intro-practice-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}.intro-practice-actions .act{white-space:normal;word-break:keep-all;height:auto;min-height:48px;}
 /* 학생 첫 화면: 지금 할 미션 하나만. 통계·규칙·선택 메뉴는 선생님 진행현황에서 봅니다. */
-body.units-home #page-intro,#guided-home>#socratic-home-card:not(:has(.act.ghost)),#guided-home>#intro-ox-practice,#guided-home>.journey-stats,#guided-home>.journey-overall,#guided-home>.journey-cheer,#guided-home>.journey-rules,#guided-home>.supplement-world,#guided-home>.hard-courses:not(:has(button:enabled)),#guided-home .guided-knowledge,#guided-home .guided-next>h4,#guided-home .study-mode-guide{display:none}
+body.units-home #page-intro,#guided-home #socratic-home-card:not(:has(.act.ghost)),#guided-home #intro-ox-practice,#guided-home .journey-stats,#guided-home .journey-overall,#guided-home .journey-cheer,#guided-home .journey-rules,#guided-home .supplement-world,#guided-home .hard-courses:not(:has(button:enabled)),#guided-home .guided-knowledge,#guided-home .guided-next>h4,#guided-home .study-mode-guide{display:none}
 #guided-home{display:flex;flex-direction:column}#daily-homework-goal{order:-3}#guided-home>.exam-ladder{order:-2}#guided-home>.guided-next:not([id]),#guided-home>.guided-complete{order:-1}
 .diagnosis-course,.diagnosis-result{margin:18px 0}
 .diagnosis-course .act,.diagnosis-result .act{margin:8px 8px 0 0}
@@ -590,3 +590,72 @@ body.units-home #page-intro,#guided-home>#socratic-home-card:not(:has(.act.ghost
 .diagnosis-result ul{margin:8px 0 0;padding-left:20px;line-height:1.7}
 .diagnosis-set{margin-top:12px;padding-top:10px;border-top:1px solid #e6e0f0}
 .diagnosis-set .diagnosis-line{margin:0}
+
+/* ── 한 걸음 모양(숙제 사이트, steps.html과 같은 색·버튼). 기록·숙제 규칙은 그대로이고 모양만 바꾼다. ── */
+body[data-page="units"]{--paper:#f3f6f1;--ink:#1d2b25;--ink-soft:#61736a;--line:#d5dfd8;--accent:#2e9160;--accent-soft:#d9f2e3;--radius:14px}
+body[data-page="units"] .act{border-radius:14px;font-weight:800;border:2px solid var(--line);box-shadow:0 4px 0 var(--line);transition:transform .06s,box-shadow .06s}
+body[data-page="units"] .act.primary{background:#2e9160;color:#fff;border-color:#2e9160;box-shadow:0 4px 0 #1f6f48}
+body[data-page="units"] .act:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+body[data-page="units"] .act.primary:active:not(:disabled){box-shadow:0 1px 0 #1f6f48}
+body.units-home header{padding:26px 0 14px;border-bottom:2px solid var(--line)}
+body.units-home h1{font-family:inherit;font-weight:900;font-size:clamp(22px,4vw,28px)}
+#guided-home>#duo-path{order:-3}
+.duo-path{display:flex;flex-direction:column;gap:30px;width:100%;max-width:680px;margin:0 auto 10px}
+.duo-unit{--c:#2e9160;--cd:#1f6f48}
+.duo-banner{background:var(--c);color:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 5px 0 var(--cd)}
+.duo-banner small{display:block;font-weight:700;opacity:.92;font-size:13px}
+.duo-banner strong{display:block;font-size:20px;line-height:1.4;margin:4px 0 2px;word-break:keep-all}
+.duo-pill{display:inline-block;font-style:normal;background:#fff;color:var(--ink);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:900;margin-bottom:8px}
+.duo-progress{display:block;width:100%;height:12px;margin:10px 0 4px;appearance:none;border:0;border-radius:99px;background:#ffffff55;overflow:hidden}
+.duo-progress::-webkit-progress-bar{background:#ffffff55;border-radius:99px}.duo-progress::-webkit-progress-value{background:#fff;border-radius:99px}.duo-progress::-moz-progress-bar{background:#fff;border-radius:99px}
+.duo-line{display:block;font-size:13px;font-weight:700}
+.duo-go{display:block;width:100%;margin-top:12px;border:0;border-radius:14px;padding:13px 16px;font:inherit;font-size:16px;font-weight:900;background:#fff;color:var(--cd);box-shadow:0 4px 0 #0003;cursor:pointer;transition:transform .06s,box-shadow .06s}
+.duo-go:active{transform:translateY(3px);box-shadow:0 1px 0 #0003}
+.duo-steps{display:flex;flex-direction:column;align-items:center;gap:44px;padding:44px 0 4px}
+.duo-step{position:relative;display:flex;flex-direction:column;align-items:center;transform:translateX(var(--x,0))}
+.duo-node{width:76px;height:70px;border-radius:50%;border:0;font:inherit;font-size:28px;font-weight:900;color:#fff;background:var(--c);box-shadow:0 8px 0 var(--cd);cursor:pointer;transition:transform .06s,box-shadow .06s}
+.duo-node:active{transform:translateY(6px);box-shadow:0 2px 0 var(--cd)}
+.duo-node.done{background:#f2b33d;box-shadow:0 8px 0 #c98a17}
+.duo-node:focus-visible,.duo-go:focus-visible{outline:3px solid #3d8bd9;outline-offset:3px}
+.duo-step.now .duo-node{animation:duo-bob 1.6s ease-in-out infinite}
+.duo-step.now::before{content:'시작';position:absolute;top:-34px;background:#fff;border:2px solid var(--line);border-radius:10px;padding:3px 10px;font-weight:900;font-size:13px;color:var(--cd);animation:duo-bob 1.6s ease-in-out infinite}
+.duo-name{margin-top:14px;font-size:13px;font-weight:800;color:var(--ink-soft);text-align:center;max-width:170px;word-break:keep-all}
+.duo-sub{font-size:12px;color:var(--ink-soft)}
+@keyframes duo-bob{50%{transform:translateY(-5px)}}
+.old-journey{margin-top:34px;border-top:2px solid var(--line);padding-top:14px}
+.old-journey>summary{cursor:pointer;font-weight:800;color:var(--ink-soft);padding:6px 0}
+/* 진단 셋트 풀이: 왼쪽 지문, 오른쪽 마스코트·문장·큰 O/X, 답하면 아래 띠 */
+.duo-hearts{display:none}
+body.duo-run .duo-hearts{display:inline;margin-left:auto;font-weight:900;color:#e0564b;font-size:17px;white-space:nowrap}
+body.duo-run #scr-q>.top .part{display:none}
+body.duo-run #scr-q>.top .cnt{font-weight:800;color:var(--ink)}
+body.duo-run #scr-q>.prog{height:16px;border-radius:99px;background:var(--line);overflow:hidden}
+body.duo-run #scr-q>.prog i{border-radius:99px;background:#2e9160}
+body.duo-run .question-reading{border:2px solid var(--line);border-radius:18px;background:#fbfcf9}
+body.duo-run .question-answer>.ask{display:none}
+.duo-say{display:flex;align-items:flex-end;gap:10px;margin:0 0 12px}
+.duo-say svg{flex:none;width:58px;height:58px}
+.duo-bubble{margin:0;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 14px;font-weight:800;font-size:15px;line-height:1.5}
+body.duo-run .question-answer .claim{background:#fff;border:2px solid var(--line);border-left-width:2px;border-radius:18px;padding:16px 18px;font-family:inherit;font-size:19px;line-height:1.75;font-weight:700;word-break:keep-all}
+body.duo-run .question-answer .picks{gap:12px;margin-top:14px}
+body.duo-run .question-answer .pick{border:2px solid var(--line);border-radius:16px;background:#fff;font-size:30px;font-weight:900;padding:12px 0;box-shadow:0 5px 0 var(--line);transition:transform .06s,box-shadow .06s}
+body.duo-run .question-answer .pick:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
+body.duo-run .question-answer .pick.unknown-pick{flex:.7;font-size:15px!important}
+body.duo-run .question-answer .pick.answer-correct{background:#d9f2e3;color:#1f6f48;border-color:#2e9160;box-shadow:0 5px 0 #2e9160}
+body.duo-run .question-answer .pick.answer-wrong{background:#fde3e0;color:#b53b32;border-color:#e0564b;box-shadow:0 5px 0 #e0564b}
+body.duo-run #q-fb .feedback-answer,body.duo-run #q-fb .answer-reward{display:none}
+body.duo-run #q-fb:not(:has(>:not(.feedback-answer,.answer-reward,.sec))){display:none}
+body.duo-run #answer-dock{position:fixed;left:0;right:0;bottom:0;z-index:60;margin:0;border:0;border-top:2px solid var(--line);border-radius:0;box-shadow:none;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px max(16px,calc((100vw - 1290px)/2)) calc(14px + env(safe-area-inset-bottom))}
+body.duo-run #answer-dock[data-result=ok]{background:#d9f2e3;border-color:#aedcc0}
+body.duo-run #answer-dock[data-result=no]{background:#fde3e0;border-color:#f3b8b2}
+body.duo-run #answer-dock .duo-result{flex:1 1 320px;min-width:0}
+body.duo-run #answer-dock .duo-result strong{display:block;font-size:21px;line-height:1.3}
+body.duo-run #answer-dock .duo-result p{margin:2px 0 0;font-size:14px;line-height:1.6}
+body.duo-run #answer-dock[data-result=ok] .duo-result strong{color:#1f6f48}
+body.duo-run #answer-dock[data-result=no] .duo-result strong{color:#b53b32}
+body.duo-run #answer-dock #q-next{order:3;width:auto;flex:0 1 260px;min-height:54px;border-radius:16px;background:#2e9160;box-shadow:0 5px 0 #1f6f48}
+body.duo-run #answer-dock[data-result=no] #q-next{background:#e0564b;box-shadow:0 5px 0 #b53b32}
+body.duo-run #answer-dock .auto-next-countdown,body.duo-run #answer-dock .manual-next-note{order:2;flex:1 1 100%;width:auto}
+body.duo-run.answer-reviewed #scr-q{padding-bottom:190px}
+@media(min-width:900px){body.duo-run #answer-dock .auto-next-countdown,body.duo-run #answer-dock .manual-next-note{flex:0 1 340px}body.duo-run.answer-reviewed #scr-q{padding-bottom:130px}}
+@media(prefers-reduced-motion:reduce){.duo-step.now .duo-node,.duo-step.now::before{animation:none}}

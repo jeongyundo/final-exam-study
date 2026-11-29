@@ -131,8 +131,16 @@ const save=()=>write(PREFIX+'steps_v1',S);
 // 진단 셋트 기록(숙제 카드·셋트별 마친 날)은 숙제 사이트와 같은 키에 둔다.
 const dKey=u=>PREFIX+'diagnosisSets_'+u.diagnosis.setId;
 const loadD=u=>{const v=read(dKey(u),{});v.groups=v.groups||{};return v;};
-const doneOf=(u,g)=>S.done[g.id]||((loadD(u).groups[g.id]?.doneDays||[]).length?{stars:0}:null);  // 숙제 사이트에서 마친 셋트도 마친 것으로 본다
-function homeworkLeft(u){const from=u.diagnosis.homeworkFrom;if(!from||day()<from)return [];const st=loadD(u);return u.diagnosis.groups.filter(g=>!(st.groups[g.id]?.doneDays||[]).some(d=>d>=from));}
+// 숙제 사이트에서 '한 번에 풀기'로 풀던 판: 셋트 순서대로 출제 내용 수만큼 본문제가 이어 붙어 있다. 셋트별로 푼 본문제 수를 센다.
+function allRun(u){
+ const plan=loadD(u).groups.all?.current?.ten,saved=plan&&read(PREFIX+'run_v1_'+D.setId(u.diagnosis.setId,'all','ten'),null);if(!saved?.logs?.length)return null;
+ const seen=new Set(saved.logs.map(l=>l.qid)),done=plan.slots.map(s=>seen.has(s.main)),groups=new Map();let at=0;
+ for(const id of plan.groups||[]){const n=u.diagnosis.groups.find(g=>g.id===id)?.count||0;groups.set(id,done.slice(at,at+n).filter(Boolean).length);at+=n;}
+ return {done:done.filter(Boolean).length,total:plan.slots.length,groups};
+}
+// 숙제 사이트에서 마친 셋트, 한 번에 풀던 판에서 본문제를 다 푼 셋트도 마친 것으로 본다.
+const doneOf=(u,g)=>S.done[g.id]||((loadD(u).groups[g.id]?.doneDays||[]).length||allRun(u)?.groups.get(g.id)===g.count?{stars:0}:null);
+function homeworkLeft(u){const from=u.diagnosis.homeworkFrom;if(!from||day()<from)return [];const st=loadD(u),run=allRun(u);return u.diagnosis.groups.filter(g=>!(st.groups[g.id]?.doneDays||[]).some(d=>d>=from)&&run?.groups.get(g.id)!==g.count);}
 function event(label,setId){  // 선생님 화면 '학생 활동'에 나오는 기록. 숙제 사이트처럼 테스트 계정은 남기지 않는다.
  if(ACC.isTest)return;const at=Date.now(),id=crypto.randomUUID?.()||at.toString(36)+'_'+Math.random().toString(36).slice(2);
  write(PREFIX+'homework_event_v1_'+id,{version:1,id,at,kind:'diagnosis',label:label.replace(/\s+/g,' ').slice(0,1000),control:'steps',mode:null,studySession:null,remainingMs:null,fullscreen:false,setId,qid:null,questionIndex:null});
@@ -169,8 +177,8 @@ function unitSection(u,ui){
  banner.style.background=c;banner.append(h('small','',unitName(u)+' · '+doneCount+' / '+groups.length+' 완료'),h('strong','',(u.readings||[]).join(' · ')||u.title),h('span','',u.title||''));
  if(left.length){sec.classList.add('homework');banner.prepend(h('em','pill','📌 오늘 숙제 · '+left.length+'단계 남음'));}
  // 숙제 사이트에서 '한 번에 풀기'로 풀던 판이 남아 있으면 푼 본문제 수를 보여 주고 그 판으로 이어 가게 한다.
- const allPlan=loadD(u).groups.all?.current?.ten,allRun=allPlan&&read(PREFIX+'run_v1_'+D.setId(u.diagnosis.setId,'all','ten'),null);
- if(allRun?.logs?.length){const seen=new Set(allRun.logs.map(l=>l.qid)),n=allPlan.slots.filter(s=>seen.has(s.main)).length,a=h('a','pill resume','📝 숙제 사이트에서 이어 푸는 중 · '+n+' / '+allPlan.slots.length+' →');a.href='index.html';banner.prepend(a);}
+ const run=allRun(u);
+ if(run){const a=h('a','pill resume','📝 숙제 사이트에서 이어 푸는 중 · '+run.done+' / '+run.total+' →');a.href='index.html';banner.prepend(a);}
  const path=h('div','path'),wave=[0,46,72,46,0,-46,-72,-46];let nowSet=false;
  groups.forEach((g,i)=>{
   const done=doneOf(u,g),open=i===0||!!doneOf(u,groups[i-1])||left.includes(g),now=open&&!done&&!nowSet;if(now)nowSet=true;  // 숙제로 남은 셋트는 앞 단계와 상관없이 열어 둔다
