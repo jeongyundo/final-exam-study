@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>한 걸음 학습 · 시범</title>
-<!-- 시범 화면: 진단 셋트 문제(data/unit-chunks/diagnosis-*.js)를 '길 따라 한 판씩' 푸는 방식으로 보여 준다.
-     기록은 이 기기(localStorage 'steps_v1')에만 남고, 숙제 기록·선생님 화면과는 이어지지 않는다. 기존 index.html은 그대로다. -->
+<title>한 걸음 학습</title>
+<!-- 한 걸음 학습: 진단 셋트 문제(data/unit-chunks/diagnosis-*.js)를 '길 따라 한 판씩' 푸는 화면.
+     로그인·기록 동기화는 숙제 사이트(index.html)와 같은 계정 코드를 쓰고, 한 판을 마치면 같은 진단 기록 키에 적어서
+     숙제 카드·선생님 화면에 그대로 이어진다. index.html은 건드리지 않는다. -->
 <style>
 :root{--bg:#f3f6f1;--card:#fff;--ink:#1d2b25;--sub:#61736a;--line:#d5dfd8;--green:#2e9160;--green-d:#1f6f48;--amber:#f2b33d;--amber-d:#c98a17;--red:#e0564b;--red-d:#b53b32;--blue:#3d8bd9;--lock:#c9d2cc;--lock-d:#a9b4ad}
 *{box-sizing:border-box}
@@ -84,67 +85,117 @@ button{font:inherit;color:inherit;cursor:pointer}
 .confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:3px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 로그인(student-account.js가 그리는 화면) */
+.student-login{margin:clamp(30px,10vh,100px) 16px;padding:26px 22px;background:#fff;border:2px solid var(--line);border-radius:20px}
+.student-login-eyebrow{color:var(--sub);font-size:13px;font-weight:800}.student-login h1{font-size:26px;margin:8px 0 10px}.student-login>p{color:var(--sub);line-height:1.7;margin:0}
+.student-login form{display:grid;gap:10px;margin-top:20px}.student-login label{font-weight:800;font-size:14px}
+.student-login input{width:100%;font:inherit;font-size:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px}.student-login input:focus{outline:3px solid var(--blue);outline-offset:1px}
+.student-login .act{border:0;border-radius:16px;padding:14px;font-weight:800;font-size:17px;background:var(--green);color:#fff;box-shadow:0 5px 0 var(--green-d);margin-top:6px}
+.student-login-error{color:var(--red-d);margin:0;font-size:14px}.student-login-error:empty{display:none}.loading{padding:24px;color:var(--sub)}
+.top .title{display:flex;flex-direction:column;line-height:1.2}.top .title small{font-size:11px;color:var(--sub);font-weight:700}
+.link{border:0;background:none;color:var(--sub);font-size:12px;font-weight:800;text-decoration:underline;padding:4px}
+.pill{display:inline-block;font-style:normal;background:#fff;color:var(--ink);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:900;margin-bottom:8px}
+.end .chunky.ghost{margin-top:-4px}
 </style>
 </head>
 <body>
 <div id="app"><p style="padding:24px">문제를 불러오는 중이에요…</p></div>
-<script src="data/unit-catalog.js"></script>
-<script src="assets/diagnosis.js"></script>
+<script src="student-settings.js?v=1d8c1198e5fe"></script>
+<script src="sheet-settings.js?v=8899c06c3d15"></script>
+<script src="assets/study-term.js?v=8ffe38ecb0f0"></script>
+<script src="assets/sync.js?v=5273087183d1"></script>
+<script src="assets/student-state.js?v=a34b02d58d0d"></script>
+<script src="assets/student-account.js?v=bc8579567f4a"></script>
+<script src="data/unit-catalog.js?v=5dbe08db361d"></script>
+<script src="assets/diagnosis.js?v=ba174e80a164"></script>
 <script>
 'use strict';
-const app=document.getElementById('app'),C=window.HOMEWORK_UNIT_CATALOG,D=window.HomeworkDiagnosis;
+const app=document.getElementById('app'),C=window.HOMEWORK_UNIT_CATALOG,D=window.HomeworkDiagnosis,TERM=window.HomeworkStudyTerm,PREFIX=TERM.storagePrefix;
 const h=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const units=[...C.units,...(C.diagnosisUnits||[])].filter(u=>u.diagnosis&&u.diagnosis.groups.length);
 const COLORS=[['#2e9160','#1f6f48'],['#3d8bd9','#2866a8'],['#8a63d2','#6443a6'],['#e07a3c','#b3581f']];
-const HEARTS=5,KEY='steps_v1';
-// 이 기기에만 남는 기록: 별·XP·연속 일수·본 문장
-const S=Object.assign({xp:0,done:{},seen:[],streak:{day:'',count:0}},(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{};}catch(_){return {};}})());
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(_){}};  // 저장이 막힌 브라우저에서도 화면은 그대로 돈다
+const HEARTS=5,SESSION='homework_student_session_v1';
 const day=offset=>new Date(Date.now()+9*3600000-(offset||0)*86400000).toISOString().slice(0,10);  // 한국 날짜
+const stamp=d=>new Date(d.getTime()+9*3600000).toISOString().slice(0,19).replace('T',' ');  // 숙제 사이트 답 기록과 같은 모양
 const unitName=u=>u.label||u.id+'단원';
 const MASCOT=mood=>`<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="110" rx="34" ry="6" fill="#0001"/><path d="M60 22c-8-16-26-14-28-2 12-4 20 0 28 2z" fill="#2e9160"/><path d="M60 22c6-14 22-16 28-6-12-2-20 2-28 6z" fill="#49b07c"/><rect x="18" y="26" width="84" height="80" rx="34" fill="#f2b33d"/><rect x="18" y="26" width="84" height="80" rx="34" fill="none" stroke="#c98a17" stroke-width="4"/><circle cx="44" cy="62" r="9" fill="#fff"/><circle cx="76" cy="62" r="9" fill="#fff"/><circle cx="${mood==='sad'?44:46}" cy="${mood==='sad'?65:62}" r="4.5" fill="#1d2b25"/><circle cx="${mood==='sad'?76:78}" cy="${mood==='sad'?65:62}" r="4.5" fill="#1d2b25"/><path d="${mood==='sad'?'M48 88q12-9 24 0':mood==='happy'?'M46 80q14 16 28 0z':'M49 82q11 8 22 0'}" fill="${mood==='happy'?'#b3581f':'none'}" stroke="#b3581f" stroke-width="4" stroke-linecap="round"/></svg>`;
 let audio;const beep=(freqs,type)=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();freqs.forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.11;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.17);});}catch(_){}};
 
+/* ── 계정과 기록: 숙제 사이트와 같은 로그인·저장소·동기화를 쓴다 ── */
+let ACC,ST,sheet,S;
+const read=(key,fallback)=>{try{return JSON.parse(ST.getItem(key))||fallback;}catch(_){return fallback;}};
+const write=(key,value)=>{try{ST.setItem(key,JSON.stringify(value));}catch(_){}};  // 저장이 막혀도 화면은 계속 돈다
+const save=()=>write(PREFIX+'steps_v1',S);
+// 진단 셋트 기록(숙제 카드·셋트별 마친 날)은 숙제 사이트와 같은 키에 둔다.
+const dKey=u=>PREFIX+'diagnosisSets_'+u.diagnosis.setId;
+const loadD=u=>{const v=read(dKey(u),{});v.groups=v.groups||{};return v;};
+const doneOf=(u,g)=>S.done[g.id]||((loadD(u).groups[g.id]?.doneDays||[]).length?{stars:0}:null);  // 숙제 사이트에서 마친 셋트도 마친 것으로 본다
+function homeworkLeft(u){const from=u.diagnosis.homeworkFrom;if(!from||day()<from)return [];const st=loadD(u);return u.diagnosis.groups.filter(g=>!(st.groups[g.id]?.doneDays||[]).some(d=>d>=from));}
+function event(label,setId){  // 선생님 화면 '학생 활동'에 나오는 기록. 숙제 사이트처럼 테스트 계정은 남기지 않는다.
+ if(ACC.isTest)return;const at=Date.now(),id=crypto.randomUUID?.()||at.toString(36)+'_'+Math.random().toString(36).slice(2);
+ write(PREFIX+'homework_event_v1_'+id,{version:1,id,at,kind:'diagnosis',label:label.replace(/\s+/g,' ').slice(0,1000),control:'steps',mode:null,studySession:null,remainingMs:null,fullscreen:false,setId,qid:null,questionIndex:null});
+}
+async function logout(){
+ await Promise.allSettled([ACC.client.flush(),sheet.flush()]);let token='';try{token=JSON.parse(localStorage.getItem(SESSION)||'{}').token||'';}catch(_){}
+ if(token&&window.HOMEWORK_STUDENT?.url)try{await fetch(window.HOMEWORK_STUDENT.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',body:JSON.stringify({action:'logout',token})});}catch(_){}
+ ACC.client.stop();localStorage.removeItem(SESSION);location.reload();
+}
+async function boot(){
+ try{
+  ACC=await window.HomeworkStudentAccount.open({config:window.HOMEWORK_STUDENT,term:TERM,sets:[],storage:localStorage});
+  ST=ACC.storage;S=Object.assign({xp:0,done:{},streak:{day:'',count:0}},read(PREFIX+'steps_v1',{}));
+  sheet=window.HomeworkSync.create({storage:ST,key:PREFIX+'queue',sheetUrl:ACC.isTest?'':window.HOMEWORK_SHEETS?.units?.url||'',uid:ACC.uid,normalizeUid:()=>ACC.uid});
+  if(!ACC.isTest)ACC.client.start();
+  const flush=()=>{void ACC.client.flush();void sheet.flush();};addEventListener('pagehide',flush);document.addEventListener('visibilitychange',flush);
+  setInterval(()=>{const n=document.getElementById('sync');if(n)n.textContent=syncText();},3000);
+  home();
+ }catch(error){console.error(error);app.replaceChildren(h('p','note','화면을 열지 못했어요. 새로고침해 주세요.'));}
+}
+function syncText(){if(ACC.isTest)return '테스트 · 이 기기에만 저장';const s=ACC.client.status(),q=sheet.state().pending;return navigator.onLine===false?'오프라인 · 이 기기에 저장 중':s.pending||q?'기록 보내는 중':s.lastError?'연결 후 다시 보내요':'기록 저장됨';}
+
 /* ── 학습 길 ── */
 function home(){
- document.title='한 걸음 학습 · 시범';window.scrollTo(0,0);
- const top=h('header','top');top.append(h('span','title','한 걸음 학습'),stat('🔥',S.streak.day>=day(1)?S.streak.count:0,'일 연속'),stat('⭐',S.xp,'XP'));
- app.replaceChildren(top,...units.map(unitSection),h('p','note','시범 화면이에요. 기록은 이 기기에만 남고, 숙제 기록에는 들어가지 않아요.'));
+ document.title='한 걸음 학습';window.scrollTo(0,0);L=null;
+ const top=h('header','top'),who=h('span','title'),out=h('button','link','로그아웃');who.append(h('b','',ACC.name),h('small','',''));who.lastChild.id='sync';who.lastChild.textContent=syncText();out.type='button';out.onclick=logout;
+ top.append(who,stat('🔥',S.streak.day>=day(1)?S.streak.count:0,'일 연속'),stat('⭐',S.xp,'XP'),out);
+ app.replaceChildren(top,...units.map(unitSection),h('p','note','여기서 푼 기록은 숙제 사이트와 선생님 화면에 같이 남아요. 단계를 끝까지 마치면 그 셋트 숙제를 한 것으로 적어요.'));
+ document.querySelector('.homework')?.scrollIntoView({block:'start'});
 }
 function stat(icon,value,label){const n=h('span','stat');n.append(icon+' '+value,h('small','',label));n.setAttribute('aria-label',label+' '+value);return n;}
 function unitSection(u,ui){
- const [c,cd]=COLORS[ui%COLORS.length],sec=h('section','unit'),banner=h('div','banner'),groups=u.diagnosis.groups,doneCount=groups.filter(g=>S.done[g.id]).length;
+ const [c,cd]=COLORS[ui%COLORS.length],sec=h('section','unit'),banner=h('div','banner'),groups=u.diagnosis.groups,doneCount=groups.filter(g=>doneOf(u,g)).length,left=homeworkLeft(u);
  banner.style.background=c;banner.append(h('small','',unitName(u)+' · '+doneCount+' / '+groups.length+' 완료'),h('strong','',(u.readings||[]).join(' · ')||u.title),h('span','',u.title||''));
+ if(left.length){sec.classList.add('homework');banner.prepend(h('em','pill','📌 오늘 숙제 · '+left.length+'단계 남음'));}
  const path=h('div','path'),wave=[0,46,72,46,0,-46,-72,-46];let nowSet=false;
  groups.forEach((g,i)=>{
-  const done=S.done[g.id],open=i===0||!!S.done[groups[i-1].id],now=open&&!done&&!nowSet;if(now)nowSet=true;
+  const done=doneOf(u,g),open=i===0||!!doneOf(u,groups[i-1])||left.includes(g),now=open&&!done&&!nowSet;if(now)nowSet=true;  // 숙제로 남은 셋트는 앞 단계와 상관없이 열어 둔다
   const step=h('div','step'+(now?' now':'')),b=h('button','node'+(done?' done':open?'':' locked'),done?'★':open?String(i+1):'🔒');
   step.style.transform='translateX('+wave[i%wave.length]+'px)';b.style.setProperty('--c',c);b.style.setProperty('--cd',cd);b.type='button';
-  b.setAttribute('aria-label',g.name+' '+g.count+'문제'+(done?' · 완료':open?'':' · 잠김'));
-  b.onclick=()=>open?startSheet(u,g,[c,cd]):startSheet(u,g,null);
-  step.append(b,h('span','name',g.name));if(done)step.append(h('span','stars','★'.repeat(done.stars)+'☆'.repeat(3-done.stars)));
+  b.setAttribute('aria-label',g.name+' '+g.count+'문제'+(left.includes(g)?' · 오늘 숙제':'')+(done?' · 완료':open?'':' · 잠김'));
+  b.onclick=()=>startSheet(u,g,open?[c,cd]:null);
+  step.append(b,h('span','name',g.name+(left.includes(g)?' 📌':'')));if(done?.stars)step.append(h('span','stars','★'.repeat(done.stars)+'☆'.repeat(3-done.stars)));
   path.append(step);
  });
  sec.append(banner,path);return sec;
 }
 function startSheet(u,g,color){
- const back=h('div','sheet-back'),sheet=h('div','sheet'),done=S.done[g.id];sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label',g.name);
- sheet.append(h('h2','',g.name),h('p','',color?g.title+' · '+g.count+'문제'+(done?' · 지난 기록 '+'★'.repeat(done.stars)+' ('+done.first+'/'+done.max+')':''):'앞 단계를 먼저 끝내면 열려요.'));
+ const back=h('div','sheet-back'),sheetBox=h('div','sheet'),done=doneOf(u,g);sheetBox.setAttribute('role','dialog');sheetBox.setAttribute('aria-label',g.name);
+ sheetBox.append(h('h2','',g.name),h('p','',color?g.title+' · '+g.count+'문제. 틀리면 같은 함정이 든 확인 문제가 나오고, 틀린 문장은 끝에서 맞힐 때까지 다시 나와요.'+(done?.stars?' 지난 기록 '+'★'.repeat(done.stars)+' ('+done.first+'/'+done.max+')':''):'앞 단계를 먼저 끝내면 열려요.'));
  const row=h('div','row'),close=h('button','chunky ghost','닫기');close.type='button';close.onclick=()=>back.remove();row.append(close);
  if(color){const go=h('button','chunky',done?'다시 하기 +XP':'시작하기');go.type='button';go.onclick=()=>{back.remove();startLesson(u,g);};row.append(go);}
- sheet.append(row);back.append(sheet);back.onclick=e=>{if(e.target===back)back.remove();};document.body.append(back);(row.lastChild).focus();
+ sheetBox.append(row);back.append(sheetBox);back.onclick=e=>{if(e.target===back)back.remove();};document.body.append(back);row.lastChild.focus();
 }
 
-/* ── 레슨 ── */
+/* ── 레슨: 문장 고르기·확인 문제·다시 풀기는 진단 셋트(assets/diagnosis.js)와 같은 규칙 ── */
 const pools={};
 const loadPool=u=>pools[u.id]||(pools[u.id]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u.diagnosis.dataFile;s.onload=()=>ok(window.HOMEWORK_SET_DATA[u.diagnosis.setId]);s.onerror=()=>{delete pools[u.id];no(new Error('문제 파일을 불러오지 못했어요.'));};document.head.append(s);}));
 let L=null;  // 지금 푸는 판
 async function startLesson(u,g){
  app.replaceChildren(h('p','note','문제를 불러오는 중이에요…'));
  let pool;try{pool=await loadPool(u);}catch(e){app.replaceChildren(h('p','note',e.message));const b=h('button','chunky','돌아가기');b.onclick=home;app.append(b);return;}
- const items=new Map(pool.parts[0].items.map(q=>[q.id,q])),plan=D.session(pool,{group:g.id,seen:S.seen});  // 문장 고르기는 진단 셋트와 같은 규칙
- L={u,g,queue:plan.slots.map(s=>items.get(s.main)),total:plan.slots.length,cleared:0,first:0,hearts:HEARTS,combo:0,best:0,missed:new Set(),start:Date.now(),pick:null,checked:false};
+ const st=loadD(u),missed=Object.values(st.groups).flatMap(x=>D.missedTwists(x.last)),plan=D.session(pool,{group:g.id,seen:st.seen||[],missed}),set=D.build(pool,plan),items=new Map(pool.parts[0].items.map(q=>[q.id,q]));
+ L={u,g,pool,plan,setLabel:set.group+' · '+set.name,setId:set.id,session:'steps-'+Date.now().toString(36),queue:plan.slots.map(s=>items.get(s.main)),logs:[],cleared:0,hearts:HEARTS,noHearts:false,combo:0,best:0,start:Date.now(),shownAt:0,pick:null,checked:false};
  question();
 }
 function passageHTML(q){
@@ -153,52 +204,62 @@ function passageHTML(q){
 }
 // 틀린 문장에서 바뀐 곳만 지우고 고친 말을 붙인다(빌드가 넣어 둔 claimEdits).
 function correctedHTML(q){let out='',at=0;for(const e of q.claimEdits||[]){out+=esc(q.changed.slice(at,e.start))+(e.before?'<del>'+esc(e.before)+'</del>':'')+'<ins>'+esc(e.after)+'</ins>';at=e.end;}return out+esc(q.changed.slice(at));}
+const progress=()=>L.cleared/(L.cleared+L.queue.length);
 function question(){
- const q=L.queue[0];L.pick=null;L.checked=false;document.title=L.g.name+' · 한 걸음 학습';
- const top=h('div','lesson-top'),x=h('button','x','✕'),bar=h('div','bar'),fill=h('i'),hearts=h('span','hearts','❤ '+L.hearts);
- x.type='button';x.setAttribute('aria-label','그만두기');x.onclick=()=>{if(confirm('그만둘까요? 이번 판 기록은 남지 않아요.'))home();};
- bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemax',L.total);bar.setAttribute('aria-valuenow',L.cleared);bar.append(fill);hearts.setAttribute('aria-label','남은 하트 '+L.hearts);top.append(x,bar,hearts);
+ const q=L.queue[0];L.pick=null;L.checked=false;L.shownAt=Date.now();document.title=L.g.name+' · 한 걸음 학습';
+ const top=h('div','lesson-top'),x=h('button','x','✕'),bar=h('div','bar'),fill=h('i'),hearts=h('span','hearts',L.noHearts?'❤ 0':'❤ '+L.hearts);
+ x.type='button';x.setAttribute('aria-label','그만두기');x.onclick=()=>{if(confirm('그만둘까요? 끝까지 마치지 않으면 숙제로 적히지 않아요.'))home();};
+ bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(Math.round(progress()*100)));bar.append(fill);hearts.setAttribute('aria-label','남은 하트 '+(L.noHearts?0:L.hearts));top.append(x,bar,hearts);
  const body=h('main','body'),say=h('div','say'),claim=h('div','claim',q.changed),read=h('div','read');
- say.innerHTML=MASCOT('');say.append(h('div','bubble',L.missed.has(q.id)?'아까 틀린 문장이에요. 다시 볼까요?':L.combo>=3?L.combo+'연속 정답! 지문과 같을까요?':'이 문장, 지문과 같을까요?'));
+ say.innerHTML=MASCOT('');say.append(h('div','bubble',q.redoOf?'아까 틀린 문장이에요. 다시 볼까요?':q.chainOf?'확인 문제예요. 비슷한 함정이 있을까요?':L.combo>=3?L.combo+'연속 정답! 지문과 같을까요?':'이 문장, 지문과 같을까요?'));
  claim.id='claim';read.innerHTML=passageHTML(q);read.tabIndex=0;read.setAttribute('aria-label','지문');body.append(say,claim,read);
  const foot=h('footer','foot'),picks=h('div','picks'),check=h('button','chunky','확인');check.type='button';check.disabled=true;check.id='check';
  for(const v of ['O','X']){const b=h('button','pick',v);b.type='button';b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',v==='O'?'O, 지문과 같다':'X, 지문과 다르다');b.onclick=()=>{L.pick=v;picks.querySelectorAll('.pick').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));check.disabled=false;};picks.append(b);}
  check.onclick=()=>grade(q,foot,picks,check);foot.append(picks,check);
- app.replaceChildren(top,body,foot);requestAnimationFrame(()=>{fill.style.width=(L.cleared/L.total*100)+'%';read.querySelector('mark')?.scrollIntoView({block:'center'});window.scrollTo(0,0);});
+ app.replaceChildren(top,body,foot);requestAnimationFrame(()=>{fill.style.width=progress()*100+'%';read.querySelector('mark')?.scrollIntoView({block:'center'});window.scrollTo(0,0);});
 }
 function grade(q,foot,picks,check){
- if(L.checked||!L.pick)return;L.checked=true;const ok=L.pick===q.answer,retry=L.missed.has(q.id),why=q.why.split('\n');
+ if(L.checked||!L.pick)return;L.checked=true;const ok=L.pick===q.answer,why=q.why.split('\n'),now=new Date(),sec=Math.round((now-L.shownAt)/100)/10;
  picks.querySelectorAll('.pick').forEach(b=>b.disabled=true);if(q.answer==='X')document.getElementById('claim').innerHTML=correctedHTML(q);
- if(!S.seen.includes(q.id)){S.seen.push(q.id);S.seen=S.seen.slice(-1500);}
+ L.logs.push({qid:q.id,ok});
+ sheet.enqueue({kind:'answer',uid:ACC.uid,session:L.session,set:L.setLabel,attempt:1,part:q.redoOf?'오답 다시 풀기':q.chainOf?'확인 문제':'본문제',qno:L.logs.length,qid:q.id,type:'ox',answer:L.pick,correctAnswer:q.answer,score:ok?1:0,max:1,sec,timedOut:false,hinted:false,answerCorrect:ok,problemAnswer:L.pick,unknown:false,at:stamp(now),atMs:now.getTime(),via:'steps'});
+ const {redo,insert}=D.onAnswer(L.pool,L.plan,q,ok,{seen:loadD(L.u).seen||[]});  // 틀리면 함정마다 확인 문제, 본문제는 끝에 다시
+ L.queue.shift();L.queue.unshift(...insert);if(redo)L.queue.push(redo);
  const result=h('div','result');result.setAttribute('role','status');result.setAttribute('aria-live','polite');
- if(ok){L.queue.shift();L.cleared++;L.combo++;L.best=Math.max(L.best,L.combo);if(!retry)L.first++;beep([660,880]);
+ if(ok){L.cleared++;L.combo++;L.best=Math.max(L.best,L.combo);beep([660,880]);
   result.append(h('strong','',L.combo>=3?'정답! '+L.combo+'연속':'정답이에요!'),h('p','',q.answer==='X'?why[0]+' 바뀐 곳을 위에 표시했어요.':q.diagnosisKind==='P'?'바꿔 말했지만 지문과 뜻이 같아요.':'지문에 그대로 있는 내용이에요.'));
- }else{L.hearts--;L.combo=0;L.missed.add(q.id);L.queue.push(L.queue.shift());beep([220,165],'triangle');  // 틀린 문장은 판 끝에서 다시 나온다
+ }else{L.cleared++;L.combo=0;if(!L.noHearts)L.hearts--;beep([220,165],'triangle');
   result.append(h('strong','','아쉬워요. 정답은 '+q.answer),h('p','',q.answer==='X'?why[0]+' 바뀐 곳을 위에 표시했어요.':(q.diagnosisKind==='P'?'바꿔 말했지만 뜻이 같아요. 지문 원문: ':'지문에 그대로 있어요: ')+q.evidence.statement));
  }
- foot.classList.add(ok?'ok':'no');const hearts=document.querySelector('.hearts');hearts.textContent='❤ '+L.hearts;hearts.setAttribute('aria-label','남은 하트 '+L.hearts);
- const fill=document.querySelector('.bar i');fill.style.width=(L.cleared/L.total*100)+'%';fill.parentNode.setAttribute('aria-valuenow',L.cleared);
- check.textContent='계속';check.onclick=()=>!L.queue.length?finish():L.hearts<1?failed():question();foot.replaceChildren(result,check);check.focus();
+ foot.classList.add(ok?'ok':'no');const hearts=document.querySelector('.hearts');hearts.textContent='❤ '+(L.noHearts?0:L.hearts);hearts.setAttribute('aria-label','남은 하트 '+(L.noHearts?0:L.hearts));
+ const fill=document.querySelector('.bar i');fill.style.width=progress()*100+'%';fill.parentNode.setAttribute('aria-valuenow',String(Math.round(progress()*100)));
+ check.textContent='계속';check.onclick=()=>!L.queue.length?finish():L.hearts<1&&!L.noHearts?failed():question();foot.replaceChildren(result,check);check.focus();
 }
+// 하트가 다 떨어져도 숙제는 끝까지 마칠 수 있게: 하트 없이 이어 풀면 별은 1개.
 function failed(){
- const end=h('main','end'),again=h('button','chunky','다시 도전'),back=h('button','chunky ghost','길로 돌아가기');end.innerHTML=MASCOT('sad');
- end.append(h('h1','','하트가 다 떨어졌어요'),h('p','',L.total+'문제 중 '+L.cleared+'문제까지 맞혔어요. 틀린 문장은 고친 곳을 다시 보고 도전해요.'),again,back);
- const {u,g}=L;again.onclick=()=>startLesson(u,g);back.onclick=home;save();app.replaceChildren(end);again.focus();
+ const end=h('main','end'),go=h('button','chunky','하트 없이 끝까지 풀기'),again=h('button','chunky ghost','처음부터 다시'),back=h('button','chunky ghost','길로 돌아가기');end.innerHTML=MASCOT('sad');
+ end.append(h('h1','','하트가 다 떨어졌어요'),h('p','','틀린 문장은 고친 곳을 다시 보고, 남은 '+L.queue.length+'문제를 이어 풀 수 있어요. 끝까지 풀면 숙제로 적히고 별은 1개예요.'),go,again,back);
+ const {u,g}=L;go.onclick=()=>{L.noHearts=true;question();};again.onclick=()=>startLesson(u,g);back.onclick=home;app.replaceChildren(end);go.focus();
 }
 function finish(){
- const rate=L.first/L.total,stars=rate>=.9?3:rate>=.7?2:1,xp=L.first*10+(L.total-L.first)*5,sec=Math.round((Date.now()-L.start)/1000),prev=S.done[L.g.id];
+ const {u,g,pool,plan}=L,result=D.score(plan,L.logs),rate=result.first/result.max,stars=L.noHearts?1:rate>=.9?3:rate>=.7?2:1,xp=result.first*10+result.redeemed*5,sec=Math.round((Date.now()-L.start)/1000),prev=S.done[g.id];
+ // 숙제 사이트가 한 판을 마칠 때와 같이: 이 셋트를 오늘 한 것으로 적고, 본 문장과 결과를 남긴다.
+ const st=loadD(u),g0=st.groups[g.id]||{},seen=[...new Set([...(st.seen||[]),...L.logs.map(l=>l.qid.replace(/#다시\d+$/,''))])];
+ write(dKey(u),{...st,seen,groups:{...st.groups,[g.id]:{...g0,last:{...result,mode:'ten',group:g.id,at:Date.now(),via:'steps'},doneDays:[...new Set([...(g0.doneDays||[]),day()])]}}});
+ event(unitName(u)+' '+g.name+' · 셋트 · '+result.max+'점 중 '+result.got+'점 · '+D.describe(result).join(' · ')+' · 한 걸음 학습',L.setId);
  if(S.streak.day!==day())S.streak={day:day(),count:S.streak.day===day(1)?S.streak.count+1:1};
- S.xp+=xp;if(!prev||stars>=prev.stars)S.done[L.g.id]={stars,first:L.first,max:L.total,at:day()};save();beep([523,659,784,1047]);
+ S.xp+=xp;if(!prev||stars>=prev.stars)S.done[g.id]={stars,first:result.first,max:result.max,at:day()};save();void ACC.client.flush();void sheet.flush();beep([523,659,784,1047]);
  const end=h('main','end'),tiles=h('div','tiles'),go=h('button','chunky','계속');end.innerHTML=MASCOT('happy');
- for(const [label,value,color] of [['얻은 XP','⭐ '+xp,'#c98a17'],['처음에 맞힘',Math.round(rate*100)+'%','#2e9160'],['걸린 시간',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),'#3d8bd9']]){const t=h('div','tile');t.style.setProperty('--tc',color);t.append(h('b','',label),h('span','',value));tiles.append(t);}
- end.append(h('h1','',L.g.name+' 완료!'),h('p','','★'.repeat(stars)+'☆'.repeat(3-stars)+' · '+L.total+'문제 중 '+L.first+'문제를 처음에 맞혔어요. 가장 긴 연속 정답 '+L.best+'개 · 🔥 '+S.streak.count+'일 연속'),tiles,go);
+ for(const [label,value,color] of [['얻은 XP','⭐ '+xp,'#c98a17'],['처음에 맞힘',result.first+' / '+result.max,'#2e9160'],['걸린 시간',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),'#3d8bd9']]){const t=h('div','tile');t.style.setProperty('--tc',color);t.append(h('b','',label),h('span','',value));tiles.append(t);}
+ const left=homeworkLeft(u);
+ end.append(h('h1','',g.name+' 완료!'),h('p','','★'.repeat(stars)+'☆'.repeat(3-stars)+' · 만회까지 '+result.max+'점 중 '+result.got+'점 · 가장 긴 연속 정답 '+L.best+'개 · 🔥 '+S.streak.count+'일 연속'),h('p','',u.diagnosis.homeworkFrom&&day()>=u.diagnosis.homeworkFrom?(left.length?'오늘 숙제 '+left.length+'단계 남았어요.':'오늘 '+unitName(u)+' 숙제를 모두 마쳤어요!'):'기록을 숙제 사이트와 선생님 화면에 남겼어요.'),tiles,go);
  go.onclick=()=>{document.querySelector('.confetti')?.remove();home();};app.replaceChildren(end);go.focus();
  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){const c=h('div','confetti');for(let i=0;i<36;i++){const p=h('i');p.style.left=Math.random()*100+'%';p.style.background=['#2e9160','#f2b33d','#3d8bd9','#e0564b','#8a63d2'][i%5];p.style.animationDuration=1.6+Math.random()*1.6+'s';p.style.animationDelay=Math.random()*.5+'s';c.append(p);}document.body.append(c);setTimeout(()=>c.remove(),4000);}
 }
-// 글쇠: O·X로 고르고 Enter로 확인·계속
-addEventListener('keydown',e=>{if(!L||!document.querySelector('.foot')||e.target.closest?.('.sheet'))return;const k=e.key.toUpperCase();if((k==='O'||k==='X')&&!L.checked)[...document.querySelectorAll('.pick')].find(b=>b.textContent===k)?.click();});
-window.stepsApp={state:()=>S,lesson:()=>L};  // 화면 점검용
-home();
+// 글쇠: O·X로 고른다
+addEventListener('keydown',e=>{if(!L||!document.querySelector('.foot')||e.target.closest?.('.sheet,input'))return;const k=e.key.toUpperCase();if((k==='O'||k==='X')&&!L.checked)[...document.querySelectorAll('.pick')].find(b=>b.textContent===k)?.click();});
+window.stepsApp={state:()=>S,lesson:()=>L,diagnosis:u=>loadD(units.find(x=>x.id===u))};  // 화면 점검용
+boot();
 </script>
 </body>
 </html>
