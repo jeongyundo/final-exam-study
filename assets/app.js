@@ -729,13 +729,23 @@ function diagnosisOnAnswer(du,q,ok){
 const koreaDay=()=>global.HomeworkDaily?.day(Date.now())||new Date(Date.now()+9*3600000).toISOString().slice(0,10);
 function diagnosisLeft(du){const from=du.meta.homeworkFrom,state=loadDiagnosis(du);return du.groups.filter(g=>!(diagnosisGroup(state,g.id).doneDays||[]).some(d=>d>=from));}
 const diagnosisPendingOf=du=>!!(global.HomeworkDiagnosis&&du.groups.length&&du.meta.homeworkFrom&&koreaDay()>=du.meta.homeworkFrom&&diagnosisLeft(du).length);
-const diagnosisPending=()=>diagnosisUnits.find(diagnosisPendingOf);
+// 숙제가 여럿 남았으면 새로 낸(homeworkFrom이 늦은) 숙제부터 낸다. 날짜가 같으면 단원 순서대로.
+const diagnosisPending=()=>diagnosisUnits.filter(diagnosisPendingOf).sort((a,b)=>b.meta.homeworkFrom.localeCompare(a.meta.homeworkFrom))[0];
+// 한 번에 풀던 판이 남아 있으면 본문제를 몇 개 풀었는지 센다. 판은 셋트 순서대로 셋트의 출제 내용 수만큼 이어 붙어 있다.
+function diagnosisProgress(du){
+ const plan=diagnosisGroup(loadDiagnosis(du),'all').current?.ten,saved=plan&&loadRun(diagnosisSetId(du,'all','ten'));
+ if(!saved)return null;
+ const answered=new Set((saved.logs||[]).map(l=>l.qid)),done=plan.slots.map(s=>answered.has(s.main));let at=0;
+ const groups=new Map((plan.groups||[]).map(id=>{const n=du.groups.find(x=>x.id===id)?.count||0,part=done.slice(at,at+n);at+=n;return [id,part.filter(Boolean).length];}));
+ return {done:done.filter(Boolean).length,total:plan.slots.length,groups};
+}
 function renderDiagnosisHomework(du,home){
- const left=diagnosisLeft(du),count=left.reduce((n,g)=>n+g.count,0),card=el('section','guided-next diagnosis-homework');card.id='diagnosis-homework';
+ const left=diagnosisLeft(du),count=left.reduce((n,g)=>n+g.count,0),prog=diagnosisProgress(du),card=el('section','guided-next diagnosis-homework');card.id='diagnosis-homework';
  card.append(el('small','','선생님이 정한 숙제'),el('h3','',diagnosisName(du)+' · 진단 '+du.groups.length+'셋트'),
   el('p','','버튼 하나로 남은 셋트를 이어서 한 번에 풀어요. 틀리면 확인 문제가 나오고, 처음에 틀린 문제는 끝에서 맞힐 때까지 다시 풀어요.'),
-  el('p','diagnosis-line',du.groups.map(g=>g.name+' '+g.count+'문제'+(left.includes(g)?'':' ✓')).join(' · ')));
- const label=(loadRun(diagnosisSetId(du,'all','ten'))?'숙제 이어 하기':'숙제로 시작하기')+' · 전체 '+count+'문제';
+  el('p','diagnosis-line',du.groups.map(g=>!left.includes(g)?g.name+' '+g.count+'문제 ✓':prog?.groups.has(g.id)?g.name+' '+prog.groups.get(g.id)+'/'+g.count+(prog.groups.get(g.id)===g.count?' ✓':''):g.name+' '+g.count+'문제').join(' · ')));
+ if(prog){const bar=el('progress','learning-progress');bar.max=prog.total;bar.value=prog.done;bar.setAttribute('aria-label','푼 본문제 '+prog.done+' / '+prog.total);card.append(bar,el('p','diagnosis-line','지금까지 본문제 '+prog.done+' / '+prog.total+' 풀었어요. 이어서 '+(prog.total-prog.done)+'문제 남았어요.'));}
+ const label=prog?'숙제 이어 하기 · 남은 '+(prog.total-prog.done)+'문제':'숙제로 시작하기 · 전체 '+count+'문제';
  const b=el('button','act primary',label);b.type='button';b.id='diagnosis-homework-start';b.onclick=()=>launchStudy('homework',()=>startDiagnosis(du,'all','ten'));
  card.appendChild(b);home.appendChild(card);
 }
@@ -746,7 +756,8 @@ function renderDiagnosisCard(du,home){
  // 맨 위 줄은 전체를 한 번에 푸는 판, 아래는 셋트별 판.
  for(const g of [{id:'all',name:'전체',count:du.groups.reduce((n,x)=>n+x.count,0)},...du.groups]){
   const s=diagnosisGroup(state,g.id),last=s.last,row=el('div','diagnosis-set'),key=g.id==='all'?'all-'+du.unit.id:g.id;row.dataset.group=g.id;
-  row.appendChild(el('p','diagnosis-line',g.name+' · '+g.count+'문제'+(last?' · 지난 판 처음에 맞힘 '+last.first+'/'+last.max+' · 만회까지 '+last.got+'점':'')));
+  const prog=g.id==='all'&&diagnosisProgress(du);
+  row.appendChild(el('p','diagnosis-line',g.name+' · '+g.count+'문제'+(prog?' · 이어 푸는 중 '+prog.done+'/'+prog.total:'')+(last?' · 지난 판 처음에 맞힘 '+last.first+'/'+last.max+' · 만회까지 '+last.got+'점':'')));
   const add=(label,id,mode,primary)=>{const b=el('button','act '+(primary?'primary':'ghost'),label);b.type='button';b.id=id;b.onclick=()=>continueStudy(()=>startDiagnosis(du,g.id,mode));row.appendChild(b);};
   const resumeTen=s.current?.ten&&loadRun(diagnosisSetId(du,g.id,'ten')),resumeReview=s.current?.review&&loadRun(diagnosisSetId(du,g.id,'review')),misses=last?last.slots.filter(x=>!x.first).length:0;
   add(resumeTen?'이어 풀기':g.id==='all'?'한 번에 풀기':'풀기','diagnosis-start-'+key,'ten',g.id==='all');
@@ -768,7 +779,8 @@ function paintDiagnosisResult(du){
  const nextDu=diagnosisPending(),left=nextDu?diagnosisLeft(nextDu):[],misses=result.slots.filter(s=>!s.first).length;
  if(wasPending&&!nextDu)box.appendChild(el('p','diagnosis-line','오늘 숙제 끝! '+du.groups.length+'셋트를 모두 마쳤어요.'));
  const add=(label,id,target,group,mode,primary)=>{const b=el('button','act '+(primary?'primary':'ghost'),label);b.type='button';b.id=id;b.onclick=()=>continueStudy(()=>startDiagnosis(target,group,mode));box.appendChild(b);};
- if(left.length)add('다음 숙제 · '+(nextDu===du?'':diagnosisName(nextDu)+' ')+'전체 '+left.reduce((n,x)=>n+x.count,0)+'문제 →','diagnosis-next-set',nextDu,'all','ten',true);
+ const nextProg=nextDu&&diagnosisProgress(nextDu);
+ if(left.length)add('다음 숙제 · '+(nextDu===du?'':diagnosisName(nextDu)+' ')+(nextProg?'이어 하기 · 남은 '+(nextProg.total-nextProg.done)+'문제':'전체 '+left.reduce((n,x)=>n+x.count,0)+'문제')+' →','diagnosis-next-set',nextDu,'all','ten',true);
  if(misses)add('틀린 '+misses+'문제 다른 유형으로 복습'+(left.length?'':' →'),'diagnosis-review-now',du,gid,'review',!left.length);
  add(gid==='all'?'전체 새로 풀기':'이 셋트 새로 풀기','diagnosis-next-ten',du,gid,'ten',!left.length&&!misses);
  $('#e-rows').replaceChildren();
