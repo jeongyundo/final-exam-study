@@ -629,8 +629,8 @@ body.units-home h1{font-family:inherit;font-weight:900;font-size:clamp(22px,4vw,
 body.duo-run .duo-hearts{display:inline;margin-left:auto;font-weight:900;color:#e0564b;font-size:17px;white-space:nowrap}
 body.duo-run #scr-q>.top .part{display:none}
 body.duo-run #scr-q>.top .cnt{font-weight:800;color:var(--ink)}
-body.duo-run #scr-q>.prog{height:16px;border-radius:99px;background:var(--line);overflow:hidden}
-body.duo-run #scr-q>.prog i{border-radius:99px;background:#2e9160}
+body.duo-run #scr-q .prog{height:16px;border-radius:99px;background:var(--line);overflow:hidden}
+body.duo-run #scr-q .prog i{border-radius:99px;background:#2e9160}
 body.duo-run .question-reading{border:2px solid var(--line);border-radius:18px;background:#fbfcf9}
 body.duo-run .question-answer>.ask{display:none}
 .duo-say{display:flex;align-items:flex-end;gap:10px;margin:0 0 12px}
@@ -659,3 +659,15 @@ body.duo-run #answer-dock .auto-next-countdown,body.duo-run #answer-dock .manual
 body.duo-run.answer-reviewed #scr-q{padding-bottom:190px}
 @media(min-width:900px){body.duo-run #answer-dock .auto-next-countdown,body.duo-run #answer-dock .manual-next-note{flex:0 1 340px}body.duo-run.answer-reviewed #scr-q{padding-bottom:130px}}
 @media(prefers-reduced-motion:reduce){.duo-step.now .duo-node,.duo-step.now::before{animation:none}}
+
+/* 레슨 간단히: 첫 화면처럼 ✕ · 진행 막대 · 하트 한 줄, 지문과 문장, O/X만 */
+.duo-x{display:none}
+body.duo-run #scr-q>.top{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+body.duo-run .duo-x{display:block;border:0;background:none;font-size:24px;line-height:1;color:var(--muted,#6b7a71);padding:6px;cursor:pointer}
+body.duo-run #scr-q>.top>.prog{flex:1;margin:0}
+body.duo-run #scr-q>.top .cnt{order:3;font-size:14px;color:var(--muted,#6b7a71)}
+body.duo-run .duo-hearts{order:4;margin-left:0}
+body.duo-run .student-account-bar,body.duo-run #guided-question-status,body.duo-run #q-body .question-context,body.duo-run .reading-heading,body.duo-run #answer-support,body.duo-run #evidence-explanation,body.duo-run .claim .choice-verdict,body.duo-run #answer-dock .manual-next-note,body.duo-run #scr-q>.row-act,body.duo-run .hit-effect{display:none!important}
+body.duo-run .reading-label{font-size:12px;color:var(--muted,#6b7a71)}
+body.duo-run #scr-q>.top{border-bottom:0;padding-bottom:0}
+@media(max-width:719px){body.duo-run #q-body{display:flex;flex-direction:column;gap:12px}body.duo-run #q-body .question-answer{display:contents}body.duo-run #q-body .duo-say{order:-3;margin:0}body.duo-run #q-body .claim{order:-2}body.duo-run #q-body .question-reading{order:-1;margin:0}}

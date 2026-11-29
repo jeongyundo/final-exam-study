@@ -3883,7 +3883,7 @@ function duoHearts(q){
  const items=new Map(run.list.map(x=>[x.id,x])),at=groupAt(q);
  return Math.max(0,5-run.logs.filter(l=>!l.ok&&items.has(l.qid)&&groupAt(items.get(l.qid))===at).length);
 }
-function paintDuoHearts(q){const top=$('#scr-q>.top');let h=top.querySelector('.duo-hearts');if(!h){h=el('span','duo-hearts');top.appendChild(h);}const n=duoHearts(q);h.textContent='❤ '+n;h.setAttribute('aria-label','이 셋트 남은 하트 '+n);}
+function paintDuoHearts(q){const top=$('#scr-q>.top'),prog=$('#q-prog').parentNode;if(!top.querySelector('.duo-x')){const x=el('button','duo-x','✕');x.type='button';x.setAttribute('aria-label','그만두기');x.onclick=()=>$('#q-quit').click();top.prepend(x);}if(prog.parentNode!==top)top.querySelector('.cnt').before(prog);let h=top.querySelector('.duo-hearts');if(!h){h=el('span','duo-hearts');top.appendChild(h);}const n=duoHearts(q);h.textContent='❤ '+n;h.setAttribute('aria-label','이 셋트 남은 하트 '+n);}
 function paintDuoQuestion(q){
  const claim=$('#q-body .question-answer .claim');if(!claim)return;
  const say=el('div','duo-say'),streak=run.logs.reduce((n,l)=>l.ok?n+1:0,0);say.innerHTML=DUO_MASCOT('');
@@ -3892,7 +3892,7 @@ function paintDuoQuestion(q){
 }
 function paintDuoResult(q,ok,streak,timedOut){
  answerDock.dataset.result=ok?'ok':'no';const box=el('div','duo-result');
- box.append(el('strong','',ok?(streak>=3?'정답! '+streak+'연속':'정답이에요!'):timedOut?'시간이 다 됐어요. 정답은 '+q.answer:q._unknown?'정답은 '+q.answer+'예요':'아쉬워요. 정답은 '+q.answer),el('p','',q.answer==='X'?'지문과 다른 곳이 있어요. 근거는 지문의 형광펜 문장에서 확인해요.':'지문과 뜻이 같은 문장이에요. 근거는 지문의 형광펜 문장이에요.'));
+ box.append(el('strong','',ok?(streak>=3?'정답! '+streak+'연속':'정답이에요!'):timedOut?'시간이 다 됐어요. 정답은 '+q.answer:q._unknown?'정답은 '+q.answer+'예요':'아쉬워요. 정답은 '+q.answer),el('p','',q.answer==='X'?(q.why||'').split('\n')[0]+' 바뀐 곳을 문장에 표시했어요.':q.diagnosisKind==='P'?'바꿔 말했지만 지문과 뜻이 같아요.':'지문에 그대로 있는 내용이에요.'));
  answerDock.prepend(box);paintDuoHearts(q);
 }
 function renderQ(){
@@ -3900,6 +3900,7 @@ function renderQ(){
   closeTimeDecision();clearAutoNext();resetAnswerDock();
   document.body.classList.remove('split-question','evidence-stage','evidence-reviewed','quick-comparison');
   document.body.classList.toggle('duo-run',!!run.set.diagnosisPlan);
+  {const prog=$('#q-prog').parentNode;if(!run.set.diagnosisPlan&&prog.parentNode!==$('#scr-q'))$('#scr-q>.top').after(prog);}  // 레슨 모양에서 위 줄로 옮긴 진행 막대를 제자리로
   paintGuidedStatus();
   clearTimeSignal();
   clearAutoNext();
