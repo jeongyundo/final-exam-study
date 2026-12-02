@@ -108,7 +108,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="assets/student-state.js?v=a164c7386f2d"></script>
 <script src="assets/student-account.js?v=bc8579567f4a"></script>
 <script src="data/unit-catalog.js?v=c57af6d49842"></script>
-<script src="assets/diagnosis.js?v=ba174e80a164"></script>
+<script src="assets/diagnosis.js?v=607d78c69cb6"></script>
 <script>
 'use strict';
 const app=document.getElementById('app'),C=window.HOMEWORK_UNIT_CATALOG,D=window.HomeworkDiagnosis,TERM=window.HomeworkStudyTerm,PREFIX=TERM.storagePrefix;
@@ -130,7 +130,7 @@ const write=(key,value)=>{try{ST.setItem(key,JSON.stringify(value));}catch(_){}}
 const save=()=>write(PREFIX+'steps_v1',S);
 // 진단 셋트 기록(숙제 카드·셋트별 마친 날)은 숙제 사이트와 같은 키에 둔다.
 const dKey=u=>PREFIX+'diagnosisSets_'+u.diagnosis.setId;
-const loadD=u=>{const v=read(dKey(u),{});v.groups=v.groups||{};return v;};
+const loadD=u=>{const v=read(dKey(u),{});v.groups=v.groups||{};return D.settle(v,u.diagnosis.setId,k=>read(PREFIX+k,null));};
 // 숙제 사이트에서 '한 번에 풀기'로 풀던 판: 셋트 순서대로 출제 내용 수만큼 본문제가 이어 붙어 있다. 셋트별로 푼 본문제 수를 센다.
 function allRun(u){
  const plan=loadD(u).groups.all?.current?.ten,saved=plan&&read(PREFIX+'run_v1_'+D.setId(u.diagnosis.setId,'all','ten'),null);if(!saved?.logs?.length)return null;

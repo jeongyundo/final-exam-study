@@ -122,5 +122,20 @@ function describe(result){
 }
 // 다음 판에서 먼저 낼 함정: 처음에 틀렸고 갈래에서도 다 맞히지 못한 함정.
 const missedTwists=last=>(last?.slots||[]).filter(s=>!s.first).flatMap(s=>s.branches.filter(b=>!b.ok).map(b=>b.twist));
-global.HomeworkDiagnosis={KIND,PLAN,REDO,PARAPHRASE,setId,session,whole,review,onAnswer,build,score,describe,missedTwists};
+// 한 기기에서 판을 끝냈는데 셋트 기록만 서버에 못 올라온 경우(동기화 충돌): 같은 판(session)의 결과 보고가 끝나 있으면
+// 그 판을 끝낸 것으로 보고, 판에 든 셋트마다 끝낸 날을 적은 모양으로 읽는다. get(키 꼬리)는 저장된 값을 JSON으로 돌려준다.
+function settle(state,poolId,get){
+ const groups={...state.groups};let changed=false;
+ for(const [gid,g] of Object.entries(state.groups||{})){
+  const plan=g.current?.ten;if(!plan)continue;
+  const id=setId(poolId,gid,'ten'),run=get('run_v1_'+id),done=get('report_v1_'+id)?.normal;
+  if(!run?.session||done?.session!==run.session||!done.endedAt)continue;
+  const day=String(done.endedAt).slice(0,10),current={...g.current};delete current.ten;
+  groups[gid]={...groups[gid],current};
+  for(const x of gid==='all'?plan.groups||[]:[gid])groups[x]={...groups[x],doneDays:[...new Set([...(groups[x]?.doneDays||[]),day])].sort()};
+  changed=true;
+ }
+ return changed?{...state,groups}:state;
+}
+global.HomeworkDiagnosis={KIND,PLAN,REDO,PARAPHRASE,setId,session,whole,review,onAnswer,build,score,describe,missedTwists,settle};
 })(typeof window==='undefined'?globalThis:window);
