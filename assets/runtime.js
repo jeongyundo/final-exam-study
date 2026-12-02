@@ -440,13 +440,27 @@ function create(options){
   }
   seed();
  }
+ // 진단 기록(셋트별 마친 날·한 번에 풀기 판)은 다른 탭·기기와 부딪혀도 묻지 않고 합친다.
+ // 마친 날과 본 문장은 두 쪽 것을 모두 남기고, 셋트 진행은 더 늦게 끝낸 쪽, 같은 판이면 더 많이 푼 쪽을 남긴다.
+ const diagnosisKey=key=>/_diagnosisSets_|_run_v1_.*-diagnosis-/.test(key);
+ function mergeDiagnosis(key,local,remote){
+  const parse=v=>{try{return JSON.parse(v);}catch(_){return null;}},L=parse(local),R=parse(remote);
+  if(/_run_v1_/.test(key))return L&&R&&L.attempt===R.attempt&&(R.logs||[]).length>(L.logs||[]).length?remote:local;
+  if(!L||!R)return local;
+  const at=g=>g?.last?.at||0,groups={};
+  for(const id of new Set([...Object.keys(R.groups||{}),...Object.keys(L.groups||{})])){
+   const l=L.groups?.[id],r=R.groups?.[id],base=!l?r:!r?l:at(r)>at(l)?r:l,days=[...new Set([...(l?.doneDays||[]),...(r?.doneDays||[])])].sort();
+   groups[id]=days.length?{...base,doneDays:days}:base;
+  }
+  return JSON.stringify({...R,...L,seen:[...new Set([...(R.seen||[]),...(L.seen||[])])],groups});
+ }
  function writeRemote(key,record){
   invalidateKeys();
   if(record.value===null)raw.removeItem(prefix+key);else if(storage.getItem(key)!==record.value)raw.setItem(prefix+key,record.value);
   meta.known[key]=record;delete meta.deferred[key];
  }
  function receive(response,sent=[]){
-  const accepted=new Set(response.accepted||[]),sentByKey=new Map(sent.map(o=>[o.key,o]));let changed=false;
+  const accepted=new Set(response.accepted||[]),sentByKey=new Map(sent.map(o=>[o.key,o])),rebased=new Set();let changed=false;
   for(const [key,record] of Object.entries(response.records||{})){
    if(!syncKey(key))continue;
    let pending=meta.pending[key],previous=sentByKey.get(key);
@@ -470,6 +484,12 @@ function create(options){
     pending.expected=record.version;pending.base=key==='homework_adventure_v1'?record.value:undefined;pending.seed=false;
     meta.known[key]=record;
    }
+   if(pending&&previous&&!accepted.has(previous.seq)&&pending.expected!==record.version&&diagnosisKey(key)){
+    const value=mergeDiagnosis(key,pending.value,record.value);rebased.add(key);changed=true;
+    if(value===record.value){delete meta.pending[key];writeRemote(key,record);continue;}
+    if(value===null)raw.removeItem(prefix+key);else raw.setItem(prefix+key,value);invalidateKeys();
+    pending.value=value;pending.expected=record.version;pending.seed=false;meta.known[key]=record;delete meta.deferred[key];continue;
+   }
    if(pending){meta.deferred[key]=record;continue;}
    if(options.isActive?.()&&key!=='homework_adventure_v1'){
     if(storage.getItem(key)===record.value){meta.known[key]=record;delete meta.deferred[key];}else meta.deferred[key]=record;
@@ -477,7 +497,7 @@ function create(options){
    }
    if((meta.known[key]?.version||0)!==record.version||storage.getItem(key)!==record.value){writeRemote(key,record);changed=true;}
   }
-  meta.revision=response.revision??meta.revision??0;meta.conflicts=(response.conflicts||[]).filter(key=>meta.pending[key]);online=true;lastError='';save();notify();if(changed)options.onRemote?.();
+  meta.revision=response.revision??meta.revision??0;meta.conflicts=(response.conflicts||[]).filter(key=>meta.pending[key]&&!rebased.has(key));online=true;lastError='';save();notify();if(changed)options.onRemote?.();
  }
  function applyDeferred(){
   if(options.isActive?.())return;
