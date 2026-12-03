@@ -389,8 +389,9 @@ function apply(state,device,operations){
  }
  return {accepted,conflicts:[...new Set(conflicts)],revision:state.revision,records:state.records};
 }
-return {allowedKey,empty,apply,mergeGame};
+return {allowedKey,empty,apply,mergeGame,seen,remember};
 })();
+if(typeof module==='object'&&module.exports)module.exports=HomeworkStudentStateCore;  // 새 서버(worker/)가 import
 
 (function(global){
 'use strict';
@@ -676,7 +677,7 @@ async function open(options){
  function authenticate(){
   if(authenticating)return authenticating;
   authenticating=(async()=>{
-   const response=await fetchJSON({action:'login',name:session.name});
+   const response=await fetchJSON({action:'login',name:session.name,history:!term});  // 새 서버는 옛 답변로그(history)를 달라고 할 때만 보낸다
    if(response.student?.id!==session.id)throw Error('ACCOUNT_MISMATCH');
    session={...session,token:response.token,expiresAt:response.expiresAt};saveSession();client.receive(response);
    if(!term)global.HomeworkStudentHistory.importHistory(client.storage,options.sets,response.history);sessionError='';paint();return response;
@@ -2533,6 +2534,7 @@ var HomeworkQuestionPatches = (function () {
   }
   return {id, validEdit, apply, request, reader};
 })();
+if (typeof module === 'object' && module.exports) module.exports = HomeworkQuestionPatches;  // 새 서버(worker/)가 import
 
 ;
 /* Daily homework goals and progress. Dates use Korea time on every device. */
@@ -2667,6 +2669,7 @@ var HomeworkDaily = (function () {
   }
   return {day,validDay,defaults,target,validPlan,progress,create,recordPrefix,paragraphLabel,planClient};
 })();
+if (typeof module === 'object' && module.exports) module.exports = HomeworkDaily;  // 새 서버(worker/)가 import
 
 ;
 /* 진단 셋트: 학습 경로 챕터(6-1은 1문단 / 2문단 / 3·4문단 / 5문단)마다 한 판. 출제 내용 수만큼(5·10·15개) 1문제 1점.
@@ -2816,6 +2819,36 @@ global.HomeworkDiagnosis={KIND,PLAN,REDO,PARAPHRASE,setId,session,whole,review,o
 })(typeof window==='undefined'?globalThis:window);
 
 ;
+/* 새 서버(worker/)가 보낸 셋트를 지금 셋트 파일(data/unit-chunks)과 같은 모양으로 펼친다.
+   서버는 문항과 지문 줄을 한 번씩만 보낸다: {set, questions:{id:문항}, revisions:{id:번호}, passages:{ref:{title,label,text?,lines:{줄id:{…}}}}} */
+var HomeworkDbSets = (function () {
+  'use strict';
+  function expandQuestion(q, passages) {
+    return {...q, evidence: {...q.evidence, sources: q.evidence.sources.map(ref => {
+      const p = passages[ref.id];
+      return {id: ref.id, title: p.title, label: p.label, ...(ref.text ? {text: p.text} : {}),
+        sentences: ref.lines.map(id => ({id, ...p.lines[id]}))};
+    })}};
+  }
+  function expandSet({set, questions, passages}) {
+    const full = new Map();
+    const get = id => full.get(id) || full.set(id, expandQuestion(questions[id], passages)).get(id);
+    return {...set, parts: set.parts.map(p => ({name: p.name, items: p.items.map(get)}))};
+  }
+  // 셋트 하나 받기. 실패하면 null(화면은 지금 셋트 파일로 푼다)
+  async function load(url, id, timeout = 8000) {
+    if (!url) return null;
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url.replace(/\/+$/, '') + '/sets/' + encodeURIComponent(id), {credentials: 'omit', signal: controller.signal});
+      return response.ok ? expandSet(await response.json()) : null;
+    } catch (_) { return null; } finally { clearTimeout(timer); }
+  }
+  return {expandQuestion, expandSet, load};
+})();
+if (typeof module === 'object' && module.exports) module.exports = HomeworkDbSets;  // 새 서버(worker/)가 import
+
+;
 /* 세 페이지의 공통 문제 엔진. 기존 문제와 기록 형식을 유지합니다. */
 (function (global) {
 'use strict';
@@ -2838,12 +2871,14 @@ function loadSet(set,background=false){
   };
   if(global.HOMEWORK_SET_DATA?.[set.id])return Promise.resolve(apply());
   if(setLoads.has(set.dataFile))return setLoads.get(set.dataFile).then(apply);
-  const promise=new Promise((resolve,reject)=>{
+  // 새 서버(student-settings.js의 sets)가 있으면 DB의 셋트(선생님 수정이 든 것)를, 안 되면 셋트 파일을 읽는다
+  const fromDb=global.HomeworkDbSets?global.HomeworkDbSets.load(global.HOMEWORK_STUDENT?.sets,set.id):Promise.resolve(null);
+  const promise=fromDb.then(full=>full?void((global.HOMEWORK_SET_DATA=global.HOMEWORK_SET_DATA||{})[set.id]=full):new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=set.dataFile;script.async=true;script.fetchPriority=background?'low':'high';
     script.onload=()=>resolve();
     script.onerror=()=>{script.remove();setLoads.delete(set.dataFile);reject(new Error('문제 파일을 불러오지 못했습니다.'));};
     document.head.appendChild(script);
-  });
+  }));
   setLoads.set(set.dataFile,promise);return promise.then(apply);
 }
 const legacySection=set=>set.name.match(/^(기초|기본|하|중|상|유형 심화)/)?.[1]||(/^\d+(~\d+)?문단$/.test(set.name)?'본문':'문제');

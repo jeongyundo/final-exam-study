@@ -75,3 +75,4 @@ var HomeworkQuestionPatches = (function () {
   }
   return {id, validEdit, apply, request, reader};
 })();
+if (typeof module === 'object' && module.exports) module.exports = HomeworkQuestionPatches;  // 새 서버(worker/)가 import

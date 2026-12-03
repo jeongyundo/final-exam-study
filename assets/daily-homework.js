@@ -130,3 +130,4 @@ var HomeworkDaily = (function () {
   }
   return {day,validDay,defaults,target,validPlan,progress,create,recordPrefix,paragraphLabel,planClient};
 })();
+if (typeof module === 'object' && module.exports) module.exports = HomeworkDaily;  // 새 서버(worker/)가 import

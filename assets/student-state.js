@@ -52,8 +52,9 @@ function apply(state,device,operations){
  }
  return {accepted,conflicts:[...new Set(conflicts)],revision:state.revision,records:state.records};
 }
-return {allowedKey,empty,apply,mergeGame};
+return {allowedKey,empty,apply,mergeGame,seen,remember};
 })();
+if(typeof module==='object'&&module.exports)module.exports=HomeworkStudentStateCore;  // 새 서버(worker/)가 import
 
 (function(global){
 'use strict';

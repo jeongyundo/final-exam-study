@@ -101,14 +101,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 </head>
 <body>
 <div id="app"><p style="padding:24px">문제를 불러오는 중이에요…</p></div>
-<script src="student-settings.js?v=1d8c1198e5fe"></script>
+<script src="student-settings.js?v=bb1f2812c133"></script>
 <script src="sheet-settings.js?v=8899c06c3d15"></script>
 <script src="assets/study-term.js?v=8ffe38ecb0f0"></script>
 <script src="assets/sync.js?v=5273087183d1"></script>
-<script src="assets/student-state.js?v=a164c7386f2d"></script>
-<script src="assets/student-account.js?v=bc8579567f4a"></script>
+<script src="assets/student-state.js?v=3945a73b30f7"></script>
+<script src="assets/student-account.js?v=14d528bdb457"></script>
 <script src="data/unit-catalog.js?v=c57af6d49842"></script>
 <script src="assets/diagnosis.js?v=8f914159d380"></script>
+<script src="assets/db-sets.js?v=d19b77ab9dd0"></script>
 <script>
 'use strict';
 const app=document.getElementById('app'),C=window.HOMEWORK_UNIT_CATALOG,D=window.HomeworkDiagnosis,TERM=window.HomeworkStudyTerm,PREFIX=TERM.storagePrefix;
@@ -201,7 +202,8 @@ function startSheet(u,g,color){
 
 /* ── 레슨: 문장 고르기·확인 문제·다시 풀기는 진단 셋트(assets/diagnosis.js)와 같은 규칙 ── */
 const pools={};
-const loadPool=u=>pools[u.id]||(pools[u.id]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u.diagnosis.dataFile;s.onload=()=>ok(window.HOMEWORK_SET_DATA[u.diagnosis.setId]);s.onerror=()=>{delete pools[u.id];no(new Error('문제 파일을 불러오지 못했어요.'));};document.head.append(s);}));
+// 새 서버(student-settings.js의 sets)가 있으면 DB의 셋트를, 안 되면 셋트 파일을 읽는다
+const loadPool=u=>pools[u.id]||(pools[u.id]=window.HomeworkDbSets.load(window.HOMEWORK_STUDENT?.sets,u.diagnosis.setId).then(full=>full||new Promise((ok,no)=>{const s=document.createElement('script');s.src=u.diagnosis.dataFile;s.onload=()=>ok(window.HOMEWORK_SET_DATA[u.diagnosis.setId]);s.onerror=()=>{delete pools[u.id];no(new Error('문제 파일을 불러오지 못했어요.'));};document.head.append(s);})));
 let L=null;  // 지금 푸는 판
 async function startLesson(u,g){
  app.replaceChildren(h('p','note','문제를 불러오는 중이에요…'));

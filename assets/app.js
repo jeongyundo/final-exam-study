@@ -20,12 +20,14 @@ function loadSet(set,background=false){
   };
   if(global.HOMEWORK_SET_DATA?.[set.id])return Promise.resolve(apply());
   if(setLoads.has(set.dataFile))return setLoads.get(set.dataFile).then(apply);
-  const promise=new Promise((resolve,reject)=>{
+  // 새 서버(student-settings.js의 sets)가 있으면 DB의 셋트(선생님 수정이 든 것)를, 안 되면 셋트 파일을 읽는다
+  const fromDb=global.HomeworkDbSets?global.HomeworkDbSets.load(global.HOMEWORK_STUDENT?.sets,set.id):Promise.resolve(null);
+  const promise=fromDb.then(full=>full?void((global.HOMEWORK_SET_DATA=global.HOMEWORK_SET_DATA||{})[set.id]=full):new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=set.dataFile;script.async=true;script.fetchPriority=background?'low':'high';
     script.onload=()=>resolve();
     script.onerror=()=>{script.remove();setLoads.delete(set.dataFile);reject(new Error('문제 파일을 불러오지 못했습니다.'));};
     document.head.appendChild(script);
-  });
+  }));
   setLoads.set(set.dataFile,promise);return promise.then(apply);
 }
 const legacySection=set=>set.name.match(/^(기초|기본|하|중|상|유형 심화)/)?.[1]||(/^\d+(~\d+)?문단$/.test(set.name)?'본문':'문제');

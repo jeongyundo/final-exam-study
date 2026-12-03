@@ -52,7 +52,7 @@ async function open(options){
  function authenticate(){
   if(authenticating)return authenticating;
   authenticating=(async()=>{
-   const response=await fetchJSON({action:'login',name:session.name});
+   const response=await fetchJSON({action:'login',name:session.name,history:!term});  // 새 서버는 옛 답변로그(history)를 달라고 할 때만 보낸다
    if(response.student?.id!==session.id)throw Error('ACCOUNT_MISMATCH');
    session={...session,token:response.token,expiresAt:response.expiresAt};saveSession();client.receive(response);
    if(!term)global.HomeworkStudentHistory.importHistory(client.storage,options.sets,response.history);sessionError='';paint();return response;
