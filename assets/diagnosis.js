@@ -47,7 +47,7 @@ function whole(pool,{groups=(pool.groups||[]).map(g=>g.id),...opt}={}){
 // 나중 복습: 지난 판에서 처음에 틀린 출제 내용을, 다른 유형 문장으로. 안 본 문장 먼저.
 function review(pool,last,{seen=[]}={}){
  seen=new Set(seen);
- const slots=(last?.slots||[]).filter(s=>!s.first).map(s=>{const fact=factOf(pool,s.fact),kind=OTHER[s.kind].find(k=>!seen.has(fact.items[k]))||OTHER[s.kind][0];return newSlot(pool,fact,kind);});
+ const slots=(last?.slots||[]).filter(s=>!s.first&&factOf(pool,s.fact)).map(s=>{const fact=factOf(pool,s.fact),kind=OTHER[s.kind].find(k=>!seen.has(fact.items[k]))||OTHER[s.kind][0];return newSlot(pool,fact,kind);});  // 판에서 뺀(retired) 출제 내용은 복습하지 않는다
  return slots.length?{mode:'review',group:last.group||null,slots,redo:[]}:null;
 }
 // 갈래 문장: 그 함정이 든 다른 출제 내용의 문장. 이번 판에 나오지 않은 출제 내용(같은 내용의 참·거짓을 견줘 답을 알아채지 않게),
