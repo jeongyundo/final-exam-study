@@ -705,7 +705,7 @@ const diagnosisFor=set=>set?.diagnosisPlan&&diagnosisUnits.find(du=>du.unit.id==
 const diagnosisSetId=(du,gid,mode)=>global.HomeworkDiagnosis.setId(du.pool.id,gid,mode);
 function loadDiagnosis(du){let v={};try{v=JSON.parse(localStorage.getItem(du.key)||'{}')||{};}catch(_){}v.groups=v.groups||{};
  const get=k=>{try{return JSON.parse(localStorage.getItem(PREFIX+k)||'null');}catch(_){return null;}};
- return global.HomeworkDiagnosis?.settle?global.HomeworkDiagnosis.settle(v,du.pool.id,get):v;}
+ return global.HomeworkDiagnosis?.settle?global.HomeworkDiagnosis.settle(v,du.pool.id,get,du.groups):v;}
 function saveDiagnosis(du,value){try{localStorage.setItem(du.key,JSON.stringify(value));}catch(_){}}
 const diagnosisGroup=(state,gid)=>state.groups[gid]||{};
 const saveDiagnosisGroup=(du,state,gid,patch)=>saveDiagnosis(du,{...state,groups:{...state.groups,[gid]:{...diagnosisGroup(state,gid),...patch}}});

@@ -122,20 +122,24 @@ function describe(result){
 }
 // 다음 판에서 먼저 낼 함정: 처음에 틀렸고 갈래에서도 다 맞히지 못한 함정.
 const missedTwists=last=>(last?.slots||[]).filter(s=>!s.first).flatMap(s=>s.branches.filter(b=>!b.ok).map(b=>b.twist));
-// 한 기기에서 판을 끝냈는데 셋트 기록만 서버에 못 올라온 경우(동기화 충돌): 같은 판(session)의 결과 보고가 끝나 있으면
-// 그 판을 끝낸 것으로 보고, 판에 든 셋트마다 끝낸 날을 적은 모양으로 읽는다. get(키 꼬리)는 저장된 값을 JSON으로 돌려준다.
-function settle(state,poolId,get){
- const groups={...state.groups};let changed=false;
- for(const [gid,g] of Object.entries(state.groups||{})){
-  const plan=g.current?.ten;if(!plan)continue;
-  const id=setId(poolId,gid,'ten'),run=get('run_v1_'+id),done=get('report_v1_'+id)?.normal;
-  if(!run?.session||done?.session!==run.session||!done.endedAt)continue;
-  const day=String(done.endedAt).slice(0,10),current={...g.current};delete current.ten;
-  groups[gid]={...groups[gid],current};
-  for(const x of gid==='all'?plan.groups||[]:[gid])groups[x]={...groups[x],doneDays:[...new Set([...(groups[x]?.doneDays||[]),day])].sort()};
-  changed=true;
+// 셋트 기록(diagnosisSets)이 동기화 충돌로 덮여도 결과 보고가 끝나 있으면 그 판을 끝낸 것으로 읽는다(지우 1-1 12/1, 1-2 12/3).
+// 끝낸 날은 언제나 그 판 셋트의 doneDays에, 보고 로그의 문항은 seen에 넣고, 저장된 판(current.ten)이 바로 그 판이면 비운다.
+// 같은 판: 푸는 중 기록(run)의 session이 보고와 같거나, run이 없으면 판의 본문제가 모두 보고 로그에 있을 때.
+// 한 번에 풀기 판의 셋트는 그 판이면 판의 groups, 아니면 보고 점수 만점이 단원 셋트 문제 수 합과 같을 때만 전부.
+// get(키 꼬리)는 저장된 값을 JSON으로, groupList는 단원 셋트 [{id,count}].
+function settle(state,poolId,get,groupList=[]){
+ const groups={...state.groups},seen=new Set(state.seen||[]),seen0=seen.size;let changed=false;
+ const total=groupList.reduce((n,g)=>n+(g.count||0),0);
+ const addDay=(x,day)=>{const days=groups[x]?.doneDays||[];if(days.includes(day))return;groups[x]={...groups[x],doneDays:[...days,day].sort()};changed=true;};
+ for(const gid of new Set([...Object.keys(state.groups||{}),...groupList.map(g=>g.id),'all'])){
+  const id=setId(poolId,gid,'ten'),done=get('report_v1_'+id)?.normal;if(!done?.endedAt)continue;
+  const plan=groups[gid]?.current?.ten,run=get('run_v1_'+id),qids=new Set((done.logs||[]).map(l=>l.qid));
+  const same=!!plan&&(run?.session?run.session===done.session:!!plan.slots?.length&&plan.slots.every(s=>qids.has(s.main)));
+  const day=String(done.endedAt).slice(0,10);for(const q of qids)if(q)seen.add(String(q).replace(/#다시\d+$/,''));
+  for(const x of gid!=='all'?[gid]:same?plan.groups||[]:total&&done.max===total?groupList.map(g=>g.id):[])addDay(x,day);
+  if(same){const current={...groups[gid].current};delete current.ten;groups[gid]={...groups[gid],current};changed=true;}
  }
- return changed?{...state,groups}:state;
+ return changed||seen.size>seen0?{...state,groups,seen:[...seen]}:state;
 }
 global.HomeworkDiagnosis={KIND,PLAN,REDO,PARAPHRASE,setId,session,whole,review,onAnswer,build,score,describe,missedTwists,settle};
 })(typeof window==='undefined'?globalThis:window);
