@@ -528,6 +528,8 @@ body.passage-review .question-reading,body.answer-reviewed .question-reading,bod
 .study-mode-guide{font-size:12px!important;line-height:1.8;color:#61716a}
 .study-session-bar{position:sticky;top:8px;z-index:75;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 8px 6px 14px;margin:8px 0 10px;background:#163d32;color:#fff;border:1px solid #759a88;border-radius:10px;box-shadow:0 3px 12px #18372d22}
 .study-session-bar[hidden]{display:none}
+/* 문제 화면에서는 띠가 문제·지문을 덮지 않게 같이 스크롤된다. 경고가 떠 있을 때만 위에 붙는다(12/4). */
+body:has(#scr-q.on) .study-session-bar:not([data-attention="true"]){position:static}
 .study-session-label{font-size:14px}.study-session-clock{font:800 18px/1.3 ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .study-session-bar[data-mode="class"] .study-session-clock{font-family:inherit;font-size:14px;font-weight:500;line-height:1.6;word-break:keep-all}
 .study-session-exit.act{order:2;margin-left:auto;min-height:32px;font-size:12px;padding:5px 11px;background:#fff;color:#244a3a;border-color:#d3e2d8}

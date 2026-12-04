@@ -446,7 +446,7 @@ function renderTools(q){
       const excerpt=reading.querySelector('.hint-highlight');if(excerpt){hintBox.appendChild(el('strong','hint-reading-title','함께 볼 본문'));const quote=el('blockquote','hint-excerpt');quote.appendChild(el('mark','',excerpt.textContent));hintBox.appendChild(quote);}
       reading.closest('details')?.setAttribute('open','');hintBox.appendChild(el('small','','이 문장과 주장·선지를 비교해 보세요. 본문에도 같은 곳을 형광펜으로 표시했어요.'));
     }
-    refreshWallet();const choice=$('#use-choice-help');if(choice)choice.disabled=q._choiceHelpUsed||game.state().hints<1;
+    refreshWallet();const choice=$('#use-choice-help');if(choice)choice.disabled=!run.retry||q._choiceHelpUsed;
   };
   const extend=el('button','act time-use','⏳ 30초 연장');extend.type='button';extend.id='use-time';
   extend.hidden=untimed;
@@ -458,8 +458,8 @@ function renderTools(q){
     else{run.extraSeconds=(run.extraSeconds||0)+30;if(expired){run.questionRemainingMs=30000;startQuestionTimer(q);}else{run.deadline+=30000;run.questionRemainingMs=Math.max(0,run.deadline-Date.now());}}
     extend.disabled=game.state().time<1;refreshWallet();saveRun(run.idx);
   };
-  const eliminate=el('button','act choice-use','🧩 선지 2개 가리기 · 힌트권 1장');eliminate.type='button';eliminate.id='use-choice-help';eliminate.hidden=q.type!=='mc';
-  eliminate.disabled=q._choiceHelpUsed||game.state().hints<1;eliminate.onclick=()=>{if(run.deadline!=null&&Date.now()>=run.deadline){timeHelp(q);return;}if(q._submitted||q._choiceHelpUsed||q.type!=='mc'||!game.use('hints'))return;const wrongs=shuffle(q.options.filter(o=>o!==q.answer));q._eliminated=wrongs.slice(0,2);q._choiceHelpUsed=true;applyChoiceHelp(q);eliminate.disabled=true;eliminate.textContent='🧩 선지 2개를 가렸어요';hint.disabled=q._hintUsed||(!run.retry&&game.state().hints<1);refreshWallet();saveRun(run.idx);document.getElementById('time-help')?.remove();};
+  const eliminate=el('button','act choice-use',run.retry?'🧩 선지 2개 가리기 · 복습 무료':'🧩 선지 2개 가리기 · 틀린 뒤 복습에서');eliminate.type='button';eliminate.id='use-choice-help';eliminate.hidden=q.type!=='mc';
+  eliminate.disabled=!run.retry||q._choiceHelpUsed;eliminate.onclick=()=>{if(run.deadline!=null&&Date.now()>=run.deadline){timeHelp(q);return;}if(!run.retry||q._submitted||q._choiceHelpUsed||q.type!=='mc')return;const wrongs=shuffle(q.options.filter(o=>o!==q.answer));q._eliminated=wrongs.slice(0,2);q._choiceHelpUsed=true;applyChoiceHelp(q);eliminate.disabled=true;eliminate.textContent='🧩 선지 2개를 가렸어요';hint.disabled=q._hintUsed||(!run.retry&&game.state().hints<1);refreshWallet();saveRun(run.idx);document.getElementById('time-help')?.remove();};
   actions.append(hint,extend,eliminate);tools.appendChild(actions);refreshWallet();
 }
 function placeReadingControl(){
@@ -1547,7 +1547,7 @@ function scrollToAnswerExplanation(){
   // 답한 뒤에도 문제(진술·O/X)가 보이게, 문제와 근거 중 위에 있는 것을 숙제 띠 바로 아래에 맞춘다. 해설은 그 아래로 이어 읽는다.
   const tops=[question,anchor].filter(Boolean).map(n=>n.getBoundingClientRect().top);
   if(!tops.length){panel.scrollIntoView({block:'nearest',behavior:'instant'});return;}
-  const bar=studyBar.hidden?0:studyBar.offsetHeight+(parseFloat(getComputedStyle(studyBar).top)||0);
+  const bar=studyBar.hidden||getComputedStyle(studyBar).position!=='sticky'?0:studyBar.offsetHeight+(parseFloat(getComputedStyle(studyBar).top)||0);
   window.scrollTo({top:window.scrollY+Math.min(...tops)-bar-8,behavior:'instant'});
 }
 
