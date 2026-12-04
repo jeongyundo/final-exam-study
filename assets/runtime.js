@@ -3600,16 +3600,33 @@ function diagnosisProgress(du){
 const diagnosisGroupDone=(du,state,prog,g)=>!!(diagnosisGroup(state,g.id).doneDays||[]).length||prog?.groups.get(g.id)===g.count;
 /* 첫 화면 '길': 한 걸음 학습(steps.html)과 같은 모양. 단원마다 띠 하나, 셋트마다 동그라미 하나. 숙제는 띠의 큰 버튼으로 한 번에 이어 푼다. */
 const DUO_COLORS=[['#2e9160','#1f6f48'],['#3d8bd9','#2866a8'],['#8a63d2','#6443a6'],['#e07a3c','#b3581f']];
+// 5지선다 숙제(문학과 영상 1-1·2-1 …): 셋트에 homeworkFrom이 있으면 그날부터, 그날 이후 끝까지 한 번 풀 때까지 진단 숙제보다 먼저 낸다. 마친 뒤에도 띠는 남아 다시 풀 수 있다.
+const mcHomework=()=>SETS.filter(s=>s.homeworkFrom&&koreaDay()>=s.homeworkFrom).sort((a,b)=>b.homeworkFrom.localeCompare(a.homeworkFrom));
+const mcHomeworkDone=s=>String(loadLast(s.id)?.at||'').slice(0,10)>=s.homeworkFrom;
+function renderMcHomework(wrap){
+ const list=mcHomework(),firstPending=list.find(s=>!mcHomeworkDone(s));
+ for(const s of [...list.filter(x=>!mcHomeworkDone(x)),...list.filter(mcHomeworkDone)]){
+  const done=mcHomeworkDone(s),last=loadLast(s.id),saved=loadRun(s.id),unit=(options.diagnosisUnits||[]).find(u=>u.id===s.unitId),total=s.parts.reduce((n,p)=>n+p.items.length,0);
+  const [c,cd]=DUO_COLORS[3],sec=el('section','duo-unit'+(done?'':' homework'));sec.id='mc-homework-'+s.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
+  const banner=el('div','duo-banner');if(!done)banner.append(el('em','duo-pill',s===firstPending?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
+  banner.append(el('small','',(unit?.label||s.group)+' · '+s.name+(done&&last?' · 완료 '+last.score+' / '+last.max:'')),el('strong','',(unit?.readings||[]).join(' · ')||unit?.title||s.group));
+  const go=el('button','duo-go',saved?'숙제 이어 하기':done?'다시 풀기 · '+total+'문제':'숙제로 시작하기 · '+total+'문제');go.type='button';go.id='mc-homework-start-'+s.unitId;
+  go.onclick=()=>done?continueStudy(()=>{manualSelection=false;start(s,loadRun(s.id));}):launchStudy('homework',()=>{manualSelection=false;start(s,loadRun(s.id));});
+  banner.appendChild(go);sec.appendChild(banner);wrap.appendChild(sec);
+ }
+ return !!firstPending;
+}
 function renderDiagnosisPath(home){
- if(!global.HomeworkDiagnosis)return;
- const first=diagnosisPending(),pending=diagnosisUnits.filter(diagnosisPendingOf).sort((a,b)=>b.meta.homeworkFrom.localeCompare(a.meta.homeworkFrom));
- const list=[...pending,...diagnosisUnits.filter(x=>!pending.includes(x))].filter(x=>x.groups.length);if(!list.length)return;
  const wrap=el('section','duo-path');wrap.id='duo-path';wrap.setAttribute('aria-label','진단 셋트 길');
+ const mcPending=renderMcHomework(wrap);
+ if(!global.HomeworkDiagnosis){if(wrap.children.length)home.appendChild(wrap);return;}
+ const first=diagnosisPending(),pending=diagnosisUnits.filter(diagnosisPendingOf).sort((a,b)=>b.meta.homeworkFrom.localeCompare(a.meta.homeworkFrom));
+ const list=[...pending,...diagnosisUnits.filter(x=>!pending.includes(x))].filter(x=>x.groups.length);if(!list.length&&!wrap.children.length)return;
  for(const du of list){
   const [c,cd]=DUO_COLORS[diagnosisUnits.indexOf(du)%DUO_COLORS.length],state=loadDiagnosis(du),prog=diagnosisProgress(du),homework=pending.includes(du),left=homework?diagnosisLeft(du):[];
   const done=g=>diagnosisGroupDone(du,state,prog,g),sec=el('section','duo-unit'+(homework?' homework':''));sec.id='diagnosis-course-'+du.unit.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
   const banner=el('div','duo-banner');if(du===first)banner.id='diagnosis-homework';
-  if(homework)banner.append(el('em','duo-pill',du===first?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
+  if(homework)banner.append(el('em','duo-pill',du===first&&!mcPending?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
   banner.append(el('small','',diagnosisName(du)+' · '+du.groups.filter(done).length+' / '+du.groups.length+' 완료'),el('strong','',(du.unit.readings||[]).join(' · ')||du.unit.title||diagnosisName(du)));
   if(prog){const bar=el('progress','duo-progress');bar.max=prog.total;bar.value=prog.done;bar.setAttribute('aria-label','푼 본문제 '+prog.done+' / '+prog.total);banner.append(bar,el('span','duo-line','지금까지 본문제 '+prog.done+' / '+prog.total+' 풀었어요. 이어서 '+(prog.total-prog.done)+'문제 남았어요.'));}
   const count=(homework?left:du.groups).reduce((n,g)=>n+g.count,0),go=el('button','duo-go',prog?(homework?'숙제 이어 하기':'한 번에 풀기 이어 하기')+' · 남은 '+(prog.total-prog.done)+'문제':homework?'숙제로 시작하기 · 전체 '+count+'문제':'전체 한 번에 풀기 · '+count+'문제');
