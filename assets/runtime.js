@@ -3600,11 +3600,11 @@ function diagnosisProgress(du){
 const diagnosisGroupDone=(du,state,prog,g)=>!!(diagnosisGroup(state,g.id).doneDays||[]).length||prog?.groups.get(g.id)===g.count;
 /* 첫 화면 '길': 한 걸음 학습(steps.html)과 같은 모양. 단원마다 띠 하나, 셋트마다 동그라미 하나. 숙제는 띠의 큰 버튼으로 한 번에 이어 푼다. */
 const DUO_COLORS=[['#2e9160','#1f6f48'],['#3d8bd9','#2866a8'],['#8a63d2','#6443a6'],['#e07a3c','#b3581f']];
-// 5지선다 숙제(문학과 영상 1-1·2-1 …): 셋트에 homeworkFrom이 있으면 그날부터, 그날 이후 끝까지 한 번 풀 때까지 진단 숙제보다 먼저 낸다. 마친 뒤에도 띠는 남아 다시 풀 수 있다.
+// 5지선다 숙제(문학과 영상 1-1·2-1 …): 셋트에 homeworkFrom이 있으면 그날부터, 그날 이후 끝까지 한 번 풀 때까지 낸다. 진단 숙제와 함께 남았으면 더 늦게 낸(homeworkFrom이 늦은) 쪽이 '오늘 숙제'다. 마친 뒤에도 띠는 남아 다시 풀 수 있다.
 const mcHomework=()=>SETS.filter(s=>s.homeworkFrom&&koreaDay()>=s.homeworkFrom).sort((a,b)=>b.homeworkFrom.localeCompare(a.homeworkFrom));
 const mcHomeworkDone=s=>String(loadLast(s.id)?.at||'').slice(0,10)>=s.homeworkFrom;
-function renderMcHomework(wrap){
- const list=mcHomework(),firstPending=list.find(s=>!mcHomeworkDone(s));
+function renderMcHomework(wrap,diagnosisFrom=''){
+ const list=mcHomework(),pending=list.find(s=>!mcHomeworkDone(s)),firstPending=pending&&pending.homeworkFrom>=diagnosisFrom?pending:null;
  for(const s of [...list.filter(x=>!mcHomeworkDone(x)),...list.filter(mcHomeworkDone)]){
   const done=mcHomeworkDone(s),last=loadLast(s.id),saved=loadRun(s.id),unit=(options.diagnosisUnits||[]).find(u=>u.id===s.unitId),total=s.parts.reduce((n,p)=>n+p.items.length,0);
   const [c,cd]=DUO_COLORS[3],sec=el('section','duo-unit'+(done?'':' homework'));sec.id='mc-homework-'+s.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
@@ -3618,9 +3618,9 @@ function renderMcHomework(wrap){
 }
 function renderDiagnosisPath(home){
  const wrap=el('section','duo-path');wrap.id='duo-path';wrap.setAttribute('aria-label','진단 셋트 길');
- const mcPending=renderMcHomework(wrap);
+ const first=diagnosisPending(),mcPending=renderMcHomework(wrap,first?.meta.homeworkFrom);
  if(!global.HomeworkDiagnosis){if(wrap.children.length)home.appendChild(wrap);return;}
- const first=diagnosisPending(),pending=diagnosisUnits.filter(diagnosisPendingOf).sort((a,b)=>b.meta.homeworkFrom.localeCompare(a.meta.homeworkFrom));
+ const pending=diagnosisUnits.filter(diagnosisPendingOf).sort((a,b)=>b.meta.homeworkFrom.localeCompare(a.meta.homeworkFrom));
  const list=[...pending,...diagnosisUnits.filter(x=>!pending.includes(x))].filter(x=>x.groups.length);if(!list.length&&!wrap.children.length)return;
  for(const du of list){
   const [c,cd]=DUO_COLORS[diagnosisUnits.indexOf(du)%DUO_COLORS.length],state=loadDiagnosis(du),prog=diagnosisProgress(du),homework=pending.includes(du),left=homework?diagnosisLeft(du):[];
@@ -3638,7 +3638,7 @@ function renderDiagnosisPath(home){
    b.type='button';b.dataset.group=g.id;b.setAttribute('aria-label',g.name+' '+g.count+'문제'+(isDone?' · 완료':part?' · '+part+'문제 풀었음':'')+(pin?' · 오늘 숙제':''));b.onclick=()=>diagnosisSheet(du,g);
    step.append(b,el('span','duo-name',g.name+(pin?' 📌':'')),el('span','duo-sub',isDone?'완료':part?part+' / '+g.count+' 푸는 중':g.count+'문제'));path.appendChild(step);
   });
-  sec.append(banner,path);wrap.appendChild(sec);
+  sec.append(banner,path);if(du===first&&!mcPending)wrap.prepend(sec);else wrap.appendChild(sec);  // 오늘 숙제가 맨 위
  }
  home.appendChild(wrap);
 }
