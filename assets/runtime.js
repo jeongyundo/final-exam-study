@@ -3610,7 +3610,7 @@ function renderMcHomework(wrap,diagnosisFrom=''){
   const [c,cd]=DUO_COLORS[3],sec=el('section','duo-unit'+(done?'':' homework'));sec.id='mc-homework-'+s.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
   const banner=el('div','duo-banner');if(!done)banner.append(el('em','duo-pill',s===firstPending?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
   banner.append(el('small','',(unit?.label||s.group)+' · '+s.name+(done&&last?' · 완료 '+last.score+' / '+last.max:'')),el('strong','',(unit?.readings||[]).join(' · ')||unit?.title||s.group));
-  const go=el('button','duo-go',saved?'숙제 이어 하기':done?'다시 풀기 · '+total+'문제':'숙제로 시작하기 · '+total+'문제');go.type='button';go.id='mc-homework-start-'+s.unitId;
+  const go=el('button','duo-go',saved?'숙제 이어 하기':done?'다시 풀기 · '+total+'문제':'숙제로 시작하기 · '+total+'문제');go.type='button';go.id='mc-homework-start-'+s.id;
   go.onclick=()=>done?continueStudy(()=>{manualSelection=false;start(s,loadRun(s.id));}):launchStudy('homework',()=>{manualSelection=false;start(s,loadRun(s.id));});
   banner.appendChild(go);sec.appendChild(banner);wrap.appendChild(sec);
  }
