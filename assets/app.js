@@ -215,7 +215,7 @@ function logStudentEvent(kind,label,control=''){
  try{
   const state=studySession?.snapshot(),at=Date.now(),id=global.crypto?.randomUUID?.()||at.toString(36)+'_'+Math.random().toString(36).slice(2);
   const q=run?.list?.[run.idx];
-  const today=state?.active&&daily?.snapshot?.(at);
+  const today=state?.active?daily?.snapshot?.(at):null;  // false면 today?.goal.minutes가 던져서 숙제 시작 전 기록이 사라졌다
   const remainingMs=today?.goal.minutes?Math.max(0,today.goal.minutes*60000-today.timeMs):state?.remainingMs??null;
   const value={version:1,id,at,kind,label:String(label||'').replace(/\s+/g,' ').slice(0,1000),control:String(control||'').slice(0,120),mode:state?.mode||null,studySession:state?.id||null,remainingMs,fullscreen:!!state?.fullscreen,setId:run?.set?.id||null,qid:q?.id||null,questionIndex:run?run.idx+1:null};
   localStorage.setItem(PREFIX+'homework_event_v1_'+id,JSON.stringify(value));
@@ -712,7 +712,8 @@ function saveDiagnosis(du,value){try{localStorage.setItem(du.key,JSON.stringify(
 const diagnosisGroup=(state,gid)=>state.groups[gid]||{};
 const saveDiagnosisGroup=(du,state,gid,patch)=>saveDiagnosis(du,{...state,groups:{...state.groups,[gid]:{...diagnosisGroup(state,gid),...patch}}});
 async function startDiagnosis(du,gid,mode){
- try{await loadSet(du.pool);}catch(_){loadingStatus.textContent='진단 문제를 불러오지 못했어요. 다시 눌러 주세요.';loadingStatus.hidden=false;return;}
+ if(!du.pool._loaded){loadingStatus.textContent='문제를 불러오는 중…';loadingStatus.hidden=false;}
+ try{await loadSet(du.pool);loadingStatus.hidden=true;}catch(_){loadingStatus.textContent='진단 문제를 불러오지 못했어요. 다시 눌러 주세요.';loadingStatus.hidden=false;return;}
  const D=global.HomeworkDiagnosis,state=loadDiagnosis(du),g=diagnosisGroup(state,gid),saved=g.current?.[mode],resume=saved&&loadRun(diagnosisSetId(du,gid,mode));
  // 새 판은 그 단원 모든 셋트에서 지난번에 놓친 함정을 먼저 낸다.
  const missed=Object.values(state.groups).flatMap(x=>D.missedTwists(x.last));
@@ -1902,6 +1903,10 @@ if(options.guidedLearning&&global.HomeworkStudySession){
   notifyHomeworkCompletion('session:'+state.startedAt,'30분 숙제 목표를 채웠어요.');
  }});
  paintStudySession(studySession.snapshot());
+ // 접속·로그인 기록: 서버에 닿지 않아도 이 기기에 남았다가 연결되면 선생님 화면으로 간다
+ {let s={};try{s=JSON.parse(global.localStorage.getItem('homework_student_session_v1')||'{}')||{};}catch(_){}
+  const login=Date.now()-(s.signedAt||0)<60000;
+  logStudentEvent(login?'login':'app-open',(login?'로그인':'접속')+' · 시간대 '+(Intl.DateTimeFormat().resolvedOptions().timeZone||'?')+' · 화면 '+screen.width+'×'+screen.height+' · '+navigator.userAgent);}
  document.addEventListener('click',event=>{if(event.target.closest?.('#student-logout'))studySession.end();},true);
 }
 renderStart();

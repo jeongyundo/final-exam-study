@@ -15,13 +15,15 @@ var HomeworkDbSets = (function () {
     return {...set, parts: set.parts.map(p => ({name: p.name, items: p.items.map(get)}))};
   }
   // 셋트 하나 받기. 실패하면 null(화면은 지금 셋트 파일로 푼다)
-  async function load(url, id, timeout = 8000) {
-    if (!url) return null;
+  // 서버에 닿지 않으면(중국처럼 주소가 막힌 곳) 10분 동안은 묻지 않고 바로 셋트 파일로 푼다. 셋트마다 기다리지 않게
+  let downUntil = 0;
+  async function load(url, id, timeout = 4000) {
+    if (!url || Date.now() < downUntil) return null;
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout);
     try {
       const response = await fetch(url.replace(/\/+$/, '') + '/sets/' + encodeURIComponent(id), {credentials: 'omit', signal: controller.signal});
       return response.ok ? expandSet(await response.json()) : null;
-    } catch (_) { return null; } finally { clearTimeout(timer); }
+    } catch (_) { downUntil = Date.now() + 600000; return null; } finally { clearTimeout(timer); }
   }
   return {expandQuestion, expandSet, load};
 })();

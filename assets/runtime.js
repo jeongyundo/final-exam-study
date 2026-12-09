@@ -2518,16 +2518,17 @@ var HomeworkQuestionPatches = (function () {
 
   function reader(url, storage) {
     const key = 'homework_online_question_patches_v1';
-    let records = {}, pending = null;
+    let records = {}, pending = null, downUntil = 0;
     try { records = JSON.parse(storage.getItem(key) || '{}')[url] || {}; } catch (_) {}
     function refresh() {
-      if (!url || globalThis.navigator?.onLine === false) return Promise.resolve(records);
+      // 서버에 닿지 않으면 10분 동안은 저장해 둔 수정본으로 바로 연다(셋트마다 3.5초씩 기다리지 않게)
+      if (!url || globalThis.navigator?.onLine === false || Date.now() < downUntil) return Promise.resolve(records);
       if (pending) return pending;
       pending = request(url, {action:'question_read'}, 3500).then(result => {
         if (!result.questions || typeof result.questions !== 'object' || Array.isArray(result.questions)) return;
         records = result.questions;
         try { storage.setItem(key, JSON.stringify({[url]:records})); } catch (_) {}
-      }).catch(() => {}).finally(() => { pending = null; });
+      }).catch(() => { downUntil = Date.now() + 600000; }).finally(() => { pending = null; });
       return pending.then(() => records);
     }
     return {refresh};
@@ -2836,13 +2837,15 @@ var HomeworkDbSets = (function () {
     return {...set, parts: set.parts.map(p => ({name: p.name, items: p.items.map(get)}))};
   }
   // 셋트 하나 받기. 실패하면 null(화면은 지금 셋트 파일로 푼다)
-  async function load(url, id, timeout = 8000) {
-    if (!url) return null;
+  // 서버에 닿지 않으면(중국처럼 주소가 막힌 곳) 10분 동안은 묻지 않고 바로 셋트 파일로 푼다. 셋트마다 기다리지 않게
+  let downUntil = 0;
+  async function load(url, id, timeout = 4000) {
+    if (!url || Date.now() < downUntil) return null;
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout);
     try {
       const response = await fetch(url.replace(/\/+$/, '') + '/sets/' + encodeURIComponent(id), {credentials: 'omit', signal: controller.signal});
       return response.ok ? expandSet(await response.json()) : null;
-    } catch (_) { return null; } finally { clearTimeout(timer); }
+    } catch (_) { downUntil = Date.now() + 600000; return null; } finally { clearTimeout(timer); }
   }
   return {expandQuestion, expandSet, load};
 })();
@@ -3066,7 +3069,7 @@ function logStudentEvent(kind,label,control=''){
  try{
   const state=studySession?.snapshot(),at=Date.now(),id=global.crypto?.randomUUID?.()||at.toString(36)+'_'+Math.random().toString(36).slice(2);
   const q=run?.list?.[run.idx];
-  const today=state?.active&&daily?.snapshot?.(at);
+  const today=state?.active?daily?.snapshot?.(at):null;  // false면 today?.goal.minutes가 던져서 숙제 시작 전 기록이 사라졌다
   const remainingMs=today?.goal.minutes?Math.max(0,today.goal.minutes*60000-today.timeMs):state?.remainingMs??null;
   const value={version:1,id,at,kind,label:String(label||'').replace(/\s+/g,' ').slice(0,1000),control:String(control||'').slice(0,120),mode:state?.mode||null,studySession:state?.id||null,remainingMs,fullscreen:!!state?.fullscreen,setId:run?.set?.id||null,qid:q?.id||null,questionIndex:run?run.idx+1:null};
   localStorage.setItem(PREFIX+'homework_event_v1_'+id,JSON.stringify(value));
@@ -3563,7 +3566,8 @@ function saveDiagnosis(du,value){try{localStorage.setItem(du.key,JSON.stringify(
 const diagnosisGroup=(state,gid)=>state.groups[gid]||{};
 const saveDiagnosisGroup=(du,state,gid,patch)=>saveDiagnosis(du,{...state,groups:{...state.groups,[gid]:{...diagnosisGroup(state,gid),...patch}}});
 async function startDiagnosis(du,gid,mode){
- try{await loadSet(du.pool);}catch(_){loadingStatus.textContent='진단 문제를 불러오지 못했어요. 다시 눌러 주세요.';loadingStatus.hidden=false;return;}
+ if(!du.pool._loaded){loadingStatus.textContent='문제를 불러오는 중…';loadingStatus.hidden=false;}
+ try{await loadSet(du.pool);loadingStatus.hidden=true;}catch(_){loadingStatus.textContent='진단 문제를 불러오지 못했어요. 다시 눌러 주세요.';loadingStatus.hidden=false;return;}
  const D=global.HomeworkDiagnosis,state=loadDiagnosis(du),g=diagnosisGroup(state,gid),saved=g.current?.[mode],resume=saved&&loadRun(diagnosisSetId(du,gid,mode));
  // 새 판은 그 단원 모든 셋트에서 지난번에 놓친 함정을 먼저 낸다.
  const missed=Object.values(state.groups).flatMap(x=>D.missedTwists(x.last));
@@ -4753,6 +4757,10 @@ if(options.guidedLearning&&global.HomeworkStudySession){
   notifyHomeworkCompletion('session:'+state.startedAt,'30분 숙제 목표를 채웠어요.');
  }});
  paintStudySession(studySession.snapshot());
+ // 접속·로그인 기록: 서버에 닿지 않아도 이 기기에 남았다가 연결되면 선생님 화면으로 간다
+ {let s={};try{s=JSON.parse(global.localStorage.getItem('homework_student_session_v1')||'{}')||{};}catch(_){}
+  const login=Date.now()-(s.signedAt||0)<60000;
+  logStudentEvent(login?'login':'app-open',(login?'로그인':'접속')+' · 시간대 '+(Intl.DateTimeFormat().resolvedOptions().timeZone||'?')+' · 화면 '+screen.width+'×'+screen.height+' · '+navigator.userAgent);}
  document.addEventListener('click',event=>{if(event.target.closest?.('#student-logout'))studySession.end();},true);
 }
 renderStart();

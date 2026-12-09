@@ -59,16 +59,17 @@ var HomeworkQuestionPatches = (function () {
 
   function reader(url, storage) {
     const key = 'homework_online_question_patches_v1';
-    let records = {}, pending = null;
+    let records = {}, pending = null, downUntil = 0;
     try { records = JSON.parse(storage.getItem(key) || '{}')[url] || {}; } catch (_) {}
     function refresh() {
-      if (!url || globalThis.navigator?.onLine === false) return Promise.resolve(records);
+      // 서버에 닿지 않으면 10분 동안은 저장해 둔 수정본으로 바로 연다(셋트마다 3.5초씩 기다리지 않게)
+      if (!url || globalThis.navigator?.onLine === false || Date.now() < downUntil) return Promise.resolve(records);
       if (pending) return pending;
       pending = request(url, {action:'question_read'}, 3500).then(result => {
         if (!result.questions || typeof result.questions !== 'object' || Array.isArray(result.questions)) return;
         records = result.questions;
         try { storage.setItem(key, JSON.stringify({[url]:records})); } catch (_) {}
-      }).catch(() => {}).finally(() => { pending = null; });
+      }).catch(() => { downUntil = Date.now() + 600000; }).finally(() => { pending = null; });
       return pending.then(() => records);
     }
     return {refresh};
