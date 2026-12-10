@@ -100,6 +100,7 @@ const saveWrong = (id,arr) => { try{ arr.length ? localStorage.setItem(wrongKey(
 const failureKey=set=>PREFIX+'failures_'+contentKey(set.id);
 const questionKey=q=>q.id||q.pi+':'+q.qno;
 function baseSolveSeconds(q){
+  if(q.type==='mc'&&q.options?.length===5)return 60;
   if(Number.isInteger(q.paragraphCount))return q.paragraphCount>=2?50:30;
   // Older homework labels identify paragraphs; sentence lines and a label such as '2문단' are not two paragraphs.
   const count=text=>Array.from(String(text||'').matchAll(/(\d+)(?:\s*[~∼–·,\-]\s*(\d+))?\s*문단/g)).reduce((n,m)=>n+(m[2]?Math.max(2,Math.abs(+m[2]-m[1])+1):1),0);
@@ -405,7 +406,7 @@ function renderAdventure(){
   const wallet=el('p','wallet');wallet.dataset.wallet='';adventure.appendChild(wallet);
   const bar=el('div','mastery-track');const fill=el('i');fill.style.width=progress.pct+'%';bar.appendChild(fill);adventure.appendChild(bar);
   adventure.append(el('p','mastery-copy','이 페이지 시험 대비 달성도 '+progress.pct+'% · '+progress.done+'/'+progress.total+'세트 완주'),el('small','game-caption','세트의 모든 문항을 맞히고 오답 복습까지 끝내면 완주! 실제 시험 점수를 예측하는 수치는 아니에요.'));
-  const rules=el('details','game-rules'),summary=el('summary','','모험 규칙과 보상');rules.append(summary,el('p','','첫 풀이 60% → 상자 1개 · 80% → 2개 · 100% → 3개. 같은 세트는 이전보다 높은 보상 단계에 도달한 만큼만 추가로 받아요. 해당 세트의 오답을 모두 다시 맞혀야 완주와 상자 보상을 받아요. 다른 세트의 진도와 오답은 각각 따로 보관해요.'),el('p','',untimed?'테스트에서는 시간 제한과 자동 이동 없이 문제와 해설을 확인할 수 있어요.':'첫 정답은 문항마다 10 XP, 3연속 정답마다 힌트권 1장! 같은 문항으로 보상을 반복해서 받지는 못해요. 처음에는 힌트권 2장과 연장권 1장을 드려요. 힌트 사용은 점수를 깎지 않아요. 기본 풀이는 한 문단 30초·두 문단 이상 50초이며, 같은 문항을 틀릴 때마다 다음 풀이에 10초씩 더 드려요. 연장권은 현재 문제에 30초를 더해요.'));adventure.appendChild(rules);
+  const rules=el('details','game-rules'),summary=el('summary','','모험 규칙과 보상');rules.append(summary,el('p','','첫 풀이 60% → 상자 1개 · 80% → 2개 · 100% → 3개. 같은 세트는 이전보다 높은 보상 단계에 도달한 만큼만 추가로 받아요. 해당 세트의 오답을 모두 다시 맞혀야 완주와 상자 보상을 받아요. 다른 세트의 진도와 오답은 각각 따로 보관해요.'),el('p','',untimed?'테스트에서는 시간 제한과 자동 이동 없이 문제와 해설을 확인할 수 있어요.':'첫 정답은 문항마다 10 XP, 3연속 정답마다 힌트권 1장! 같은 문항으로 보상을 반복해서 받지는 못해요. 처음에는 힌트권 2장과 연장권 1장을 드려요. 힌트 사용은 점수를 깎지 않아요. 기본 풀이는 한 문단 30초·두 문단 이상 50초, 5지선다는 1분이며, 같은 문항을 틀릴 때마다 다음 풀이에 10초씩 더 드려요. 연장권은 현재 문제에 30초를 더해요.'));adventure.appendChild(rules);
   const sound=el('button','sound-toggle',state.sound?'🔊 효과음 켜짐':'🔇 효과음 꺼짐');sound.type='button';sound.setAttribute('aria-pressed',String(state.sound));sound.onclick=()=>{const enabled=!game.state().sound;game.sound(enabled);sound.textContent=enabled?'🔊 효과음 켜짐':'🔇 효과음 꺼짐';sound.setAttribute('aria-pressed',String(enabled));if(enabled)tone(true);};adventure.appendChild(sound);
   for(const pending of game.reviews(options.page)){const lock=el('div','review-lock');lock.append(el('strong','','🔧 오답 복습이 남아 있어요'),el('p','',pending.name+' · 남은 오답 '+pending.wrong+'문항. 이 세트의 완주와 보상은 복습 후 확정돼요.'));const b=el('button','act primary',pending.name+' · 오답 이어 풀기');b.type='button';b.onclick=()=>openPending(pending.key);lock.appendChild(b);adventure.appendChild(lock);}
   chestControl(adventure);refreshWallet();
@@ -1328,7 +1329,7 @@ function arrangeQuestionReading(q,body){
   document.body.classList.add('split-question');
 }
 
-// Solving starts at 30/50 seconds, with 10 more per previous wrong answer. Reading vocabulary
+// Solving starts at 30/50 seconds (60 for five-choice questions), with 10 more per previous wrong answer. Reading vocabulary
 // cards happens before the answer phase and starts the clock only after the begin button.
 $('#time-limit-state').textContent='항상 적용';
 function isMediumPlusSet(set){return set.timedMode==='overall'||/^(중|상|유형 심화)/.test(set.name||'');}

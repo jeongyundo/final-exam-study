@@ -42,7 +42,7 @@
     document.querySelectorAll('[data-page-link]').forEach(link => {
       if (link.dataset.pageLink === 'advanced') link.setAttribute('aria-current', 'page');
     });
-    document.getElementById('timer-description').textContent = '기본 풀이는 한 문단 30초·두 문단 이상 50초에 누적 오답 1회당 10초를 더해요. 해설도 정답 기본 5초·오답 기본 10초에 누적 오답당 10초씩 더 읽어요. 연장권을 쓰면 30초를 더 받을 수 있어요.';
+    document.getElementById('timer-description').textContent = '기본 풀이는 5지선다 1분에 누적 오답 1회당 10초를 더해요. 해설도 정답 기본 5초·오답 기본 10초에 누적 오답당 10초씩 더 읽어요. 연장권을 쓰면 30초를 더 받을 수 있어요.';
     document.getElementById('practice-links').hidden = true;
     document.getElementById('diag').hidden = true;
     const sheet = global.HOMEWORK_SHEETS?.advanced || {};

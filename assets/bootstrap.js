@@ -14,7 +14,7 @@
     document.getElementById('page-title').textContent = metadata.title;
     document.getElementById('page-intro').textContent = metadata.intro+(page==='legacy'?'':' 답을 맞히면 30초 동안 본문 근거 문장을 하나 고릅니다.');
     document.querySelectorAll('[data-page-link]').forEach(link => { if (link.dataset.pageLink === page) link.setAttribute('aria-current', 'page'); });
-    document.getElementById('timer-description').textContent = '기본 풀이는 한 문단 30초·두 문단 이상 50초이며, 같은 문항을 틀릴 때마다 다음 풀이에 10초씩 더 드려요. 내용 전개 방식·선지 변형 유형에서는 답을 맞히면 새로 30초 동안 근거 문장을 하나 고릅니다. 근거까지 통과한 뒤 해설은 정답 기본 20초·오답 기본 10초에 문항의 누적 오답 1회당 10초를 더해 읽어요. 연장권을 쓰면 풀이에 30초를 더 받을 수 있어요.';
+    document.getElementById('timer-description').textContent = '기본 풀이는 한 문단 30초·두 문단 이상 50초, 5지선다는 1분이며, 같은 문항을 틀릴 때마다 다음 풀이에 10초씩 더 드려요. 내용 전개 방식·선지 변형 유형에서는 답을 맞히면 새로 30초 동안 근거 문장을 하나 고릅니다. 근거까지 통과한 뒤 해설은 정답 기본 20초·오답 기본 10초에 문항의 누적 오답 1회당 10초를 더해 읽어요. 연장권을 쓰면 풀이에 30초를 더 받을 수 있어요.';
     const links = document.getElementById('practice-links');
     if (page === 'legacy') {
       links.innerHTML = '<h2>유형별로 집중 연습</h2><div class="practice-link-grid">'
