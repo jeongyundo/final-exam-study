@@ -2777,6 +2777,8 @@ function build(pool,plan){
  const g=plan.group&&groupOf(pool,plan.group),label=plan.group==='all'?'전체 · ':g?g.name+' · ':'';
  return {id:setId(pool.id,plan.group,plan.mode),unitId:pool.unitId,chapterIds:pool.chapterIds,group:pool.group,name:label+(plan.mode==='ten'?plan.slots.length+'문제':'다른 유형으로 복습 · '+plan.slots.length+'문제'),level:'기본',revision:pool.revision,originPage:pool.originPage,timedMode:pool.timedMode,shuffleQuestions:false,diagnosisSession:plan.mode,diagnosisPlan:plan,parts};
 }
+// 이어 풀 판에서, 아직 안 푼 문제 가운데 그 뒤로 판에서 뺀(retired) 출제 내용은 건너뛴다. 푼 문제는 그대로라 저장된 자리(idx)가 맞다.
+const prune=(pool,plan,logs=[])=>{const done=new Set(logs.map(l=>l.qid));return {...plan,slots:plan.slots.filter(s=>done.has(s.main)||factOf(pool,s.fact))};};
 const redoItem=(q,n)=>({...q,id:q.id+'#다시'+n,redoOf:q.id});
 // 한 문제에 1점: 처음에 맞히면 1점, 틀렸으면 갈래를 모두 맞혀야 1점(만회).
 function score(plan,logs){
@@ -2816,7 +2818,7 @@ function settle(state,poolId,get,groupList=[]){
  }
  return changed||seen.size>seen0?{...state,groups,seen:[...seen]}:state;
 }
-global.HomeworkDiagnosis={KIND,PLAN,REDO,PARAPHRASE,setId,session,whole,review,onAnswer,build,score,describe,missedTwists,settle};
+global.HomeworkDiagnosis={KIND,PLAN,REDO,PARAPHRASE,setId,session,whole,review,onAnswer,prune,build,score,describe,missedTwists,settle};
 })(typeof window==='undefined'?globalThis:window);
 
 ;
@@ -3572,7 +3574,7 @@ async function startDiagnosis(du,gid,mode){
  // 새 판은 그 단원 모든 셋트에서 지난번에 놓친 함정을 먼저 낸다.
  const missed=Object.values(state.groups).flatMap(x=>D.missedTwists(x.last));
  // 'all'은 한 번에 풀기: 숙제 중이면 남은 셋트만, 아니면 모든 셋트를 이어 낸다.
- const plan=resume?saved:mode==='review'?D.review(du.pool,g.last,{seen:state.seen}):gid==='all'?D.whole(du.pool,{groups:(diagnosisPendingOf(du)?diagnosisLeft(du):du.groups).map(x=>x.id),seen:state.seen,missed}):D.session(du.pool,{group:gid,seen:state.seen,missed});
+ const plan=resume?D.prune(du.pool,saved,resume.logs):mode==='review'?D.review(du.pool,g.last,{seen:state.seen}):gid==='all'?D.whole(du.pool,{groups:(diagnosisPendingOf(du)?diagnosisLeft(du):du.groups).map(x=>x.id),seen:state.seen,missed}):D.session(du.pool,{group:gid,seen:state.seen,missed});
  if(!plan)return;
  if(!resume){clearRun(diagnosisSetId(du,gid,mode));saveDiagnosisGroup(du,state,gid,{current:{...g.current,[mode]:plan}});}
  manualSelection=false;start(D.build(du.pool,plan),resume||null);

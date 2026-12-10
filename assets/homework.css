@@ -72,7 +72,7 @@
   .prog{height:3px;background:var(--line);margin-bottom:26px}
   .prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
 
-  .sent{font-size:20px;line-height:1.75;letter-spacing:-.01em;margin:0}
+  .sent{font-size:20px;line-height:1.75;letter-spacing:-.01em;margin:0;white-space:pre-line}
   .passage{margin:0 0 18px;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);font-size:16px;line-height:1.85;white-space:pre-line}
   .lines{margin:0 0 18px;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
   .lines b{display:block;font-family:"Pretendard","Apple SD Gothic Neo",sans-serif;font-size:12px;color:var(--ink-soft);font-weight:600;margin-bottom:8px}

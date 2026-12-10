@@ -718,7 +718,7 @@ async function startDiagnosis(du,gid,mode){
  // 새 판은 그 단원 모든 셋트에서 지난번에 놓친 함정을 먼저 낸다.
  const missed=Object.values(state.groups).flatMap(x=>D.missedTwists(x.last));
  // 'all'은 한 번에 풀기: 숙제 중이면 남은 셋트만, 아니면 모든 셋트를 이어 낸다.
- const plan=resume?saved:mode==='review'?D.review(du.pool,g.last,{seen:state.seen}):gid==='all'?D.whole(du.pool,{groups:(diagnosisPendingOf(du)?diagnosisLeft(du):du.groups).map(x=>x.id),seen:state.seen,missed}):D.session(du.pool,{group:gid,seen:state.seen,missed});
+ const plan=resume?D.prune(du.pool,saved,resume.logs):mode==='review'?D.review(du.pool,g.last,{seen:state.seen}):gid==='all'?D.whole(du.pool,{groups:(diagnosisPendingOf(du)?diagnosisLeft(du):du.groups).map(x=>x.id),seen:state.seen,missed}):D.session(du.pool,{group:gid,seen:state.seen,missed});
  if(!plan)return;
  if(!resume){clearRun(diagnosisSetId(du,gid,mode));saveDiagnosisGroup(du,state,gid,{current:{...g.current,[mode]:plan}});}
  manualSelection=false;start(D.build(du.pool,plan),resume||null);
