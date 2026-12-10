@@ -9,8 +9,8 @@ const KIND={T:'함정 거짓',C:'바꿔치기 거짓',P:'바꿔 말한 참',O:'�
 // 거짓 5(함정 3·바꿔치기 2), 참 5(바꿔 말한 참 3·원문 참 2): O만 찍어도, X만 찍어도 5점이다.
 const PLAN=['T','T','T','C','C','P','P','P','O','O'];
 const PLAN5=[['T','T','C','P','O'],['T','C','P','P','O']];  // 5문제 셋트: 거짓 3·참 2 또는 거짓 2·참 3을 고루
-// 10개마다 PLAN, 남은 5개는 PLAN5(6-3의 3·4·5문단처럼 15개면 둘을 이어 붙인다).
-const planFor=(n,rand)=>Array.from({length:Math.floor(n/10)},()=>PLAN).flat().concat(n%10>=5?PLAN5[rand()<0.5?0:1]:[]);
+// 10개마다 PLAN, 남은 5개는 PLAN5(6-3의 3·4·5문단처럼 15개면 둘을 이어 붙인다). 시험범위 밖을 빼서 5개가 안 되는 나머지(1~4개)는 함정·참부터.
+const planFor=(n,rand)=>Array.from({length:Math.floor(n/10)},()=>PLAN).flat().concat(n%10>=5?PLAN5[rand()<0.5?0:1]:[]).concat(['T','P','C','O'].slice(0,n%5));
 const OTHER={T:['C','P','O'],C:['T','P','O'],P:['T','C','O'],O:['P','T','C']};  // 복습에서 물을 다른 유형 순서
 const PARAPHRASE='바꿔 말하기';  // 맞는 문장을 틀렸을 때의 갈래
 const BRANCH_LIMIT=2;            // 갈래 하나에서 이어 나오는 문장은 2개까지(3개면 찍어도 거의 다 만회돼서)
