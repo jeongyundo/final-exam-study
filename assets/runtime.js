@@ -2956,6 +2956,7 @@ const saveWrong = (id,arr) => { try{ arr.length ? localStorage.setItem(wrongKey(
 const failureKey=set=>PREFIX+'failures_'+contentKey(set.id);
 const questionKey=q=>q.id||q.pi+':'+q.qno;
 function baseSolveSeconds(q){
+  if(Number.isInteger(q.solveSeconds)&&q.solveSeconds>0)return q.solveSeconds;  // 셋트가 정한 문제당 시간(문학과 영상 단원 평가 숙제 2분)
   if(q.type==='mc'&&q.options?.length===5)return 60;
   if(Number.isInteger(q.paragraphCount))return q.paragraphCount>=2?50:30;
   // Older homework labels identify paragraphs; sentence lines and a label such as '2문단' are not two paragraphs.
@@ -3613,7 +3614,7 @@ const mcHomeworkDone=s=>String(loadLast(s.id)?.at||'').slice(0,10)>=s.homeworkFr
 function renderMcHomework(wrap,diagnosisFrom=''){
  const list=mcHomework(),pending=list.find(s=>!mcHomeworkDone(s)),firstPending=pending&&pending.homeworkFrom>=diagnosisFrom?pending:null;
  for(const s of [...list.filter(x=>!mcHomeworkDone(x)),...list.filter(mcHomeworkDone)]){
-  const done=mcHomeworkDone(s),last=loadLast(s.id),saved=loadRun(s.id),unit=(options.diagnosisUnits||[]).find(u=>u.id===s.unitId),total=s.parts.reduce((n,p)=>n+p.items.length,0);
+  const done=mcHomeworkDone(s),last=loadLast(s.id),saved=loadRun(s.id),unit=s.chapterIds?.length>1?null:(options.diagnosisUnits||[]).find(u=>u.id===s.unitId),total=s.parts.reduce((n,p)=>n+p.items.length,0);
   const [c,cd]=DUO_COLORS[3],sec=el('section','duo-unit'+(done?'':' homework'));sec.id='mc-homework-'+s.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
   const banner=el('div','duo-banner');if(!done)banner.append(el('em','duo-pill',s===firstPending?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
   banner.append(el('small','',(unit?.label||s.group)+' · '+s.name+(done&&last?' · 완료 '+last.score+' / '+last.max:'')),el('strong','',(unit?.readings||[]).join(' · ')||unit?.title||s.group));
