@@ -12,18 +12,16 @@ function create(url, storage) {
   }
   const date=field('날짜 (한국 시간)','date',{required:true,value:daily.day(Date.now())});
   const paragraphs=field('문단 목표','number',{min:0,max:40,step:1,required:true});
-  const minutes=field('시간 목표 (분)','number',{min:0,max:120,step:1,required:true});
   const key=field('관리자 편집 키','password',{minLength:20,maxLength:256,required:true,autocomplete:'off'});
   const save=node('button','이 날짜 숙제 저장');save.type='submit';form.append(save);
   const read=node('button','숙제 설정 새로 읽기');read.type='button';form.append(read);
-  element.append(node('h2','일별 숙제 관리'),report,completed,form,node('p','문단 또는 시간 목표 중 하나를 달성하면 완료입니다. 0은 해당 목표를 끄고, 둘 다 0이면 쉬는 날입니다.'),status);
+  element.append(node('h2','일별 숙제 관리'),report,completed,form,node('p','문단 목표를 채우면 완료입니다. 0이면 쉬는 날입니다. 학습 시간은 기록만 하고 목표로 쓰지 않습니다.'),status);
   let expected=0,records=[],dirty=false,busy=false;
   function showProgress(){
     const goal=client.planFor(date.value);
     const result=daily.progress(date.value,goal,records);
     const seconds=Math.floor(result.timeMs/1000);
-    const text=[goal.paragraphs?result.paragraphs.length+' / '+goal.paragraphs+'문단':'',
-      goal.minutes?Math.floor(seconds/60)+'분 '+seconds%60+'초 / '+goal.minutes+'분':''].filter(Boolean).join(' · ');
+    const text=result.paragraphs.length+' / '+goal.paragraphs+'문단 · 학습 '+Math.floor(seconds/60)+'분 '+seconds%60+'초';
     report.textContent=result.rest?'쉬는 날':(result.done?'완료 · ':result.timeMs||result.paragraphs.length?'진행 중 · ':'기록 없음 · ')+text;
     const labels=result.paragraphs.map(daily.paragraphLabel)
       .sort((a,b)=>a.unit.localeCompare(b.unit)||a.number-b.number)
@@ -34,11 +32,11 @@ function create(url, storage) {
   function showPlan(){
     const plan=client.planFor(date.value);
     expected=client.recordFor(date.value)?.revision||0;
-    paragraphs.value=plan.paragraphs;minutes.value=plan.minutes;dirty=false;showProgress();
+    paragraphs.value=plan.paragraphs;dirty=false;showProgress();
   }
   function controls(){
     save.disabled=busy||!client.isLoaded();
-    read.disabled=busy;date.disabled=busy;paragraphs.disabled=busy;minutes.disabled=busy;key.disabled=busy;
+    read.disabled=busy;date.disabled=busy;paragraphs.disabled=busy;key.disabled=busy;
   }
   async function refresh(){
     busy=true;controls();status.textContent='숙제 설정을 불러오는 중입니다.';
@@ -47,11 +45,11 @@ function create(url, storage) {
     finally{busy=false;controls();}
   }
   date.onchange=()=>{if(daily.validDay(date.value)){showPlan();void refresh();}};
-  paragraphs.oninput=minutes.oninput=()=>{dirty=true;};
+  paragraphs.oninput=()=>{dirty=true;};
   read.onclick=()=>{dirty=false;void refresh();};
   form.onsubmit=async event=>{
     event.preventDefault();
-    const plan={paragraphs:paragraphs.valueAsNumber,minutes:minutes.valueAsNumber};
+    const plan={paragraphs:paragraphs.valueAsNumber,minutes:0};  // 서버 형식은 minutes를 아직 받는다
     if(!daily.validPlan(plan)||!daily.validDay(date.value)||!client.isLoaded()||busy)return;
     busy=true;controls();status.textContent='숙제 설정을 저장하는 중입니다.';
     try{

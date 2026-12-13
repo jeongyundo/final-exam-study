@@ -191,8 +191,8 @@ function renderPilotHome(home,next){
  button.onclick=()=>continueStudy(()=>{manualSelection=false;start(set,loadRun(set.id));});buttons.append(button);}
  practiceCard.append(buttons);home.append(practiceCard);
 }
-const dailyText=p=>p.rest?'오늘은 쉬는 날이에요.':p.done?'오늘 숙제 완료 · '+(p.reason==='paragraphs'?'문단 목표 달성':'학습 시간 목표 달성'):
- [p.goal.paragraphs?Math.min(p.paragraphs.length,p.goal.paragraphs)+' / '+p.goal.paragraphs+'문단':'',p.goal.minutes?Math.floor(p.timeMs/60000)+' / '+p.goal.minutes+'분':''].filter(Boolean).join(' 또는 ');
+const dailyText=p=>p.rest?'오늘은 쉬는 날이에요.':p.done?'오늘 숙제 완료 · 문단 목표 달성':
+ Math.min(p.paragraphs.length,p.goal.paragraphs)+' / '+p.goal.paragraphs+'문단 · 학습 '+Math.floor(p.timeMs/60000)+'분';
 const homeworkCompletionNotices=new Set();
 let homeworkCompletionTimer=null;
 function notifyHomeworkCompletion(key,message){
@@ -217,8 +217,7 @@ function logStudentEvent(kind,label,control=''){
  try{
   const state=studySession?.snapshot(),at=Date.now(),id=global.crypto?.randomUUID?.()||at.toString(36)+'_'+Math.random().toString(36).slice(2);
   const q=run?.list?.[run.idx];
-  const today=state?.active?daily?.snapshot?.(at):null;  // false면 today?.goal.minutes가 던져서 숙제 시작 전 기록이 사라졌다
-  const remainingMs=today?.goal.minutes?Math.max(0,today.goal.minutes*60000-today.timeMs):state?.remainingMs??null;
+  const remainingMs=state?.remainingMs??null;
   const value={version:1,id,at,kind,label:String(label||'').replace(/\s+/g,' ').slice(0,1000),control:String(control||'').slice(0,120),mode:state?.mode||null,studySession:state?.id||null,remainingMs,fullscreen:!!state?.fullscreen,setId:run?.set?.id||null,qid:q?.id||null,questionIndex:run?run.idx+1:null};
   localStorage.setItem(PREFIX+'homework_event_v1_'+id,JSON.stringify(value));
  }catch(error){console.warn('학생 선택 기록 저장 실패',error);}
@@ -303,11 +302,10 @@ function paintStudySession(state){
  studyBar.hidden=!state.mode;studyBar.dataset.mode=state.mode||'';document.body.classList.toggle('homework-session',state.mode==='homework'&&state.active);
  const completed=!!today?.done||!!state.completedAt;
  studyLabel.textContent=state.mode==='homework'?(completed?'숙제 목표 완료':'숙제 모드'):'수업 모드';
- const remaining=today?Math.max(0,today.goal.minutes*60000-today.timeMs):state.remainingMs;
- const shownMs=completed?(today?.timeMs??state.elapsedMs):remaining;
- const seconds=Math.max(0,completed?Math.floor((shownMs||0)/1000):Math.ceil((shownMs||0)/1000));
+ const elapsed=!!today||completed,shownMs=today?today.timeMs:completed?state.elapsedMs:state.remainingMs;  // 시간 목표가 없어 오늘 학습 시간을 센다
+ const seconds=Math.max(0,elapsed?Math.floor((shownMs||0)/1000):Math.ceil((shownMs||0)/1000));
  const timerText=pad(Math.floor(seconds/60))+':'+pad(seconds%60);
- studyClock.textContent=state.mode==='homework'?(state.testMode?'테스트 · 시간 제한 없음':completed?'학습 시간 '+timerText:today?(today.goal.minutes?'남은 시간 '+timerText:'문단 목표로 진행 중'):timerText):'숙제 제한·집중 알림 없음';
+ studyClock.textContent=state.mode==='homework'?(state.testMode?'테스트 · 시간 제한 없음':elapsed?'학습 시간 '+timerText:timerText):'숙제 제한·집중 알림 없음';
  if(state.mode!=='homework'||(!completed&&!today?.rest))studyCompletion.hidden=true;
  paintHomeworkProgress(state,today);
  studyExit.hidden=state.mode!=='homework';
@@ -855,7 +853,7 @@ function renderGuidedHome(){
   const actions=el('div','study-start-actions');actions.id='study-start-actions';
   const button=el('button','act primary','숙제로 시작하기');button.id='guided-start';button.type='button';button.onclick=()=>launchStudy('homework',startGuided);
   const classButton=el('button','act ghost','수업으로 시작하기');classButton.id='guided-class-start';classButton.type='button';classButton.onclick=()=>launchStudy('class',startGuided);
-  actions.append(button,classButton);card.append(actions,el('p','study-mode-guide',daily?'오늘의 문단 목표 또는 학습 시간 목표를 채우면 알려 드려요. 풀던 문제는 계속 풀 수 있어요.':'숙제: 전체화면 · 30분 달성 안내 · 탭 이동 알림 / 수업: 숙제용 제한 없이 진행'));home.appendChild(card);
+  actions.append(button,classButton);card.append(actions,el('p','study-mode-guide',daily?'오늘의 문단 목표를 채우면 알려 드려요. 풀던 문제는 계속 풀 수 있어요.':'숙제: 전체화면 · 탭 이동 알림 / 수업: 숙제용 제한 없이 진행'));home.appendChild(card);
  }else home.appendChild(el('p','guided-complete',model.phase==='complete'?'본문과 보충 복습까지 완주! 이제 24문항 중 20문항 목표에 도전해 봐요.':'다음 '+current.id+'단원 자료를 준비 중이에요. 준비되면 모험이 자동으로 이어집니다.'));
  renderHardCourses(model,home);
  const rewards=el('details','journey-rules');rewards.append(el('summary','','상자와 예상 정답률은 어떻게 올라가나요?'),el('p','','현재 단원과 전체 코스 각각 복습 포함 진행률 60%에서 상자 누적 1개, 85%에서 2개, 100%에서 3개를 받아요. 새 단계에 오른 만큼만 지급해요. 정답률은 단계 전에도 조금씩 표시돼요.'),el('p','','단원 예상치는 본문 진도를 3/4(75%) 목표에 연속 환산해요. 전체는 일곱 단원의 본문으로 18/24, 마지막 보충과 복습으로 2/24를 더해 20/24 목표에 도달하는 학습 지표예요. 실제 연습 정답률은 별도로 표시해요.'));home.appendChild(rewards);

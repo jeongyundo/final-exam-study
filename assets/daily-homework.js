@@ -6,10 +6,11 @@ var HomeworkDaily = (function () {
   const startOf = date => Date.parse(date + 'T00:00:00+09:00');
   const validDay = date => typeof date === 'string' && /^20\d\d-\d\d-\d\d$/.test(date)
     && Number.isFinite(startOf(date)) && day(startOf(date)) === date;
-  const defaults = {paragraphs:3,minutes:30};
+  const defaults = {paragraphs:3,minutes:0};
   const validPlan = plan => plan && Number.isInteger(plan.paragraphs) && plan.paragraphs >= 0 && plan.paragraphs <= 40
     && Number.isInteger(plan.minutes) && plan.minutes >= 0 && plan.minutes <= 120;
-  const target = plan => validPlan(plan) ? plan : defaults;
+  // 시간 목표는 2026-12-13에 없앴다: 저장된 minutes는 무시하고 문단 목표만 쓴다(0문단이면 쉬는 날).
+  const target = plan => ({paragraphs: validPlan(plan) ? plan.paragraphs : defaults.paragraphs, minutes: 0});
   const recordPrefix = 'homework_daily_v1_';
   const paragraphId = /^unit(\d)(\d)-[lr](\d{2})-quick-basic$/;
   function paragraphLabel(id) {
