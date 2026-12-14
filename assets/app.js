@@ -291,7 +291,6 @@ function studyFullscreenPrompt(failed=false){
  openStudyDialog(failed?'fullscreen-failed':'fullscreen-return',failed?'전체화면을 열지 못했어요':'전체화면으로 돌아와 주세요',failed?'이 브라우저가 전체화면을 지원하지 않거나 요청을 허용하지 않았어요. 다시 시도하거나 현재 화면에서 숙제를 진행할 수 있어요.':'숙제는 전체화면으로 진행해요. 문제 시간과 자동 이동은 잠시 멈췄고, 숙제는 화면으로 돌아오면 이어져요.',[
   ['전체화면으로 '+(failed?'다시 시도':'돌아가기'),()=>launchStudy('homework',pendingStudyAction),true],
   ...(failed?[['이 화면에서 숙제 시작',()=>launchStudy('homework',pendingStudyAction,true),false]]:[]),
-  ['수업으로 시작하기',()=>launchStudy('class',pendingStudyAction||(()=>startGuided())),false],
   ['숙제 종료',finishStudy,false]
  ]);
 }
@@ -331,7 +330,7 @@ async function launchStudy(mode,action,allowWindowed=false){
 function continueStudy(action){
  const state=studySession?.snapshot();
  if(!studySession||state.mode==='class'||state.active||(state.mode==='homework'&&state.completedAt)){action();return;}
- openStudyDialog('choose-mode','어떤 방식으로 시작할까요?','숙제는 전체화면에서 오늘의 목표를 따라 진행해요. 수업은 기존 풀이 방식으로 진행해요.',[['숙제로 시작하기',()=>launchStudy('homework',action),true],['수업으로 시작하기',()=>launchStudy('class',action),false],['학습 현황으로',()=>{closeStudyDialog();renderStart();show('#scr-start');},false]]);
+ openStudyDialog('choose-mode','숙제로 시작할까요?','숙제는 전체화면에서 진행해요.',[['숙제로 시작하기',()=>launchStudy('homework',action),true],['학습 현황으로',()=>{closeStudyDialog();renderStart();show('#scr-start');},false]]);
 }
 function clearAutoNext(){clearInterval(autoNextTimer);autoNextTimer=null;if(cancelAutoNext)cancelAutoNext();cancelAutoNext=null;}
 function scheduleNext(ok,rewardSummary){
@@ -852,8 +851,7 @@ function renderGuidedHome(){
   const list=el('ul','guided-knowledge');global.HomeworkLearningPath.knowledge(next.set,next.kind).forEach(text=>list.appendChild(el('li','',text)));card.append(el('h4','','시작 전에 알아두기'),list);
   const actions=el('div','study-start-actions');actions.id='study-start-actions';
   const button=el('button','act primary','숙제로 시작하기');button.id='guided-start';button.type='button';button.onclick=()=>launchStudy('homework',startGuided);
-  const classButton=el('button','act ghost','수업으로 시작하기');classButton.id='guided-class-start';classButton.type='button';classButton.onclick=()=>launchStudy('class',startGuided);
-  actions.append(button,classButton);card.append(actions,el('p','study-mode-guide',daily?'오늘의 문단 목표를 채우면 알려 드려요. 풀던 문제는 계속 풀 수 있어요.':'숙제: 전체화면 · 탭 이동 알림 / 수업: 숙제용 제한 없이 진행'));home.appendChild(card);
+  actions.append(button);  // 12/14 학생이 숙제 중 수업 모드로 빠져서 수업 모드 버튼을 모두 뺐다card.append(actions,el('p','study-mode-guide',daily?'오늘의 문단 목표를 채우면 알려 드려요. 풀던 문제는 계속 풀 수 있어요.':'숙제: 전체화면 · 탭 이동 알림'));home.appendChild(card);
  }else home.appendChild(el('p','guided-complete',model.phase==='complete'?'본문과 보충 복습까지 완주! 이제 24문항 중 20문항 목표에 도전해 봐요.':'다음 '+current.id+'단원 자료를 준비 중이에요. 준비되면 모험이 자동으로 이어집니다.'));
  renderHardCourses(model,home);
  const rewards=el('details','journey-rules');rewards.append(el('summary','','상자와 예상 정답률은 어떻게 올라가나요?'),el('p','','현재 단원과 전체 코스 각각 복습 포함 진행률 60%에서 상자 누적 1개, 85%에서 2개, 100%에서 3개를 받아요. 새 단계에 오른 만큼만 지급해요. 정답률은 단계 전에도 조금씩 표시돼요.'),el('p','','단원 예상치는 본문 진도를 3/4(75%) 목표에 연속 환산해요. 전체는 일곱 단원의 본문으로 18/24, 마지막 보충과 복습으로 2/24를 더해 20/24 목표에 도달하는 학습 지표예요. 실제 연습 정답률은 별도로 표시해요.'));home.appendChild(rewards);
