@@ -1233,6 +1233,7 @@ function renderQ(){
     if(q.referenceMode==='optional'){const details=el('details','reference');details.append(el('summary','','지문 펼쳐보기'),pg);body.appendChild(details);}else body.appendChild(pg);
   }
   if(evidenceMode){ const ev=document.createElement('div'); ev.className='evi'; ev.textContent='O·X를 바로 고르세요. 필요하면 지문에서 답의 근거가 되는 문장을 눌러 표시할 수 있어요.'; body.appendChild(ev); }
+  if(q.images?.length){const fig=el('div','question-images');for(const im of q.images){const img=el('img');img.src=im.src;img.alt=im.alt||'';img.loading='lazy';img.title='눌러서 크게 보기';img.onclick=()=>img.classList.toggle('zoom');fig.appendChild(img);}body.appendChild(fig);}  // 문학과 영상 평가의 장면 그림
   if(q.note){
     const nt=el('div','note structured-reading');nt.appendChild(el('b','',q.noteLabel||'설명'));
     String(q.note).split(/\n\s*\n/).filter(Boolean).forEach(block=>{

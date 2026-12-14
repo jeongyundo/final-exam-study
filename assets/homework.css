@@ -673,3 +673,5 @@ body.duo-run .student-account-bar,body.duo-run #guided-question-status,body.duo-
 body.duo-run .reading-label{font-size:12px;color:var(--muted,#6b7a71)}
 body.duo-run #scr-q>.top{border-bottom:0;padding-bottom:0}
 @media(max-width:719px){body.duo-run #q-body{display:flex;flex-direction:column;gap:12px}body.duo-run #q-body .question-answer{display:contents}body.duo-run #q-body .duo-say{order:-3;margin:0}body.duo-run #q-body .claim{order:-2}body.duo-run #q-body .question-reading{order:-1;margin:0}}
+.question-images{margin:.75rem 0}.question-images img{display:block;max-width:100%;height:auto;margin:0 auto .5rem;border-radius:8px}
+.question-images img{cursor:zoom-in}.question-images img.zoom{position:fixed;inset:0;z-index:1000;width:100vw;height:100vh;max-width:none;margin:0;object-fit:contain;background:rgba(0,0,0,.88);border-radius:0;cursor:zoom-out}
