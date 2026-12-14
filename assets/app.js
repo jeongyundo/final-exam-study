@@ -750,7 +750,8 @@ const diagnosisGroupDone=(du,state,prog,g)=>!!(diagnosisGroup(state,g.id).doneDa
 /* 첫 화면 '길': 한 걸음 학습(steps.html)과 같은 모양. 단원마다 띠 하나, 셋트마다 동그라미 하나. 숙제는 띠의 큰 버튼으로 한 번에 이어 푼다. */
 const DUO_COLORS=[['#2e9160','#1f6f48'],['#3d8bd9','#2866a8'],['#8a63d2','#6443a6'],['#e07a3c','#b3581f']];
 // 5지선다 숙제(문학과 영상 1-1·2-1 …): 셋트에 homeworkFrom이 있으면 그날부터, 그날 이후 끝까지 한 번 풀 때까지 낸다. 진단 숙제와 함께 남았으면 더 늦게 낸(homeworkFrom이 늦은) 쪽이 '오늘 숙제'다. 마친 뒤에도 띠는 남아 다시 풀 수 있다.
-const mcHomework=()=>SETS.filter(s=>s.homeworkFrom&&koreaDay()>=s.homeworkFrom).sort((a,b)=>b.homeworkFrom.localeCompare(a.homeworkFrom));
+const focusHomework=SETS.some(s=>s.focusHomework);  // 12/14: 이 표시가 붙은 셋트가 있으면 첫 화면에는 그 셋트만 낸다
+const mcHomework=()=>SETS.filter(s=>s.homeworkFrom&&koreaDay()>=s.homeworkFrom&&(!focusHomework||s.focusHomework)).sort((a,b)=>b.homeworkFrom.localeCompare(a.homeworkFrom));
 const mcHomeworkDone=s=>String(loadLast(s.id)?.at||'').slice(0,10)>=s.homeworkFrom;
 function renderMcHomework(wrap,diagnosisFrom=''){
  const list=mcHomework(),pending=list.find(s=>!mcHomeworkDone(s)),firstPending=pending&&pending.homeworkFrom>=diagnosisFrom?pending:null;
@@ -834,6 +835,7 @@ function renderGuidedHome(){
  const model=learningState(),current=model.current,next=model.next,box=$('#sets');const gains=awardJourneyRewards(model);box.replaceChildren();$('#practice-links').hidden=true;$('#practice-filters').hidden=true;
  $('#page-title').textContent='기말고사 깨부수기';$('#page-intro').textContent='한 챕터씩 깃발을 세워요. 본문 모험과 마지막 복습으로 24문항 중 20문항을 노려 봐요!';
  const home=el('section','guided-home');home.id='guided-home';
+ if(focusHomework){const wrap=el('section','duo-path');wrap.id='duo-path';renderMcHomework(wrap);home.appendChild(wrap);box.appendChild(home);return;}
  if(daily){const today=daily.snapshot(),card=el('section','guided-next');card.id='daily-homework-goal';card.append(el('h3','','오늘의 숙제 · '+today.date),el('p','',dailyText(today)));home.appendChild(card);}
  renderDiagnosisPath(home);
  const ladder=el('ol','exam-ladder');model.steps.forEach((step,i)=>{const item=el('li','exam-step'+(step.id===current.id?' current':'')+(step.done?' done':''));item.dataset.examStep=step.id;if(step.id===current.id)item.setAttribute('aria-current','step');item.append(el('span','step-number',String(i+1)),el('strong','',step.id+'단원'),el('small','',step.done?'본문 클리어':step.ready?(step.id===current.id?'모험 중':'다음 월드'):'준비 중'));ladder.appendChild(item);});home.appendChild(ladder);
