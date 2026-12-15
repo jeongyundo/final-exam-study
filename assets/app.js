@@ -755,13 +755,20 @@ const mcHomework=()=>SETS.filter(s=>s.homeworkFrom&&koreaDay()>=s.homeworkFrom&&
 const mcHomeworkDone=s=>String(loadLast(s.id)?.at||'').slice(0,10)>=s.homeworkFrom;
 function renderMcHomework(wrap,diagnosisFrom=''){
  const list=mcHomework(),pending=list.find(s=>!mcHomeworkDone(s)),firstPending=pending&&pending.homeworkFrom>=diagnosisFrom?pending:null;
- for(const s of [...list.filter(x=>!mcHomeworkDone(x)),...list.filter(mcHomeworkDone)]){
+ if(focusHomework){const n=list.filter(mcHomeworkDone).length,sum=el('p','duo-sum'+(n===list.length?' all':''),n===list.length?'🎉 숙제 '+n+'개 모두 완료!':'숙제 '+n+' / '+list.length+' 완료');sum.setAttribute('role','status');wrap.appendChild(sum);}
+ for(const s of focusHomework?list:[...list.filter(x=>!mcHomeworkDone(x)),...list.filter(mcHomeworkDone)]){  // 시험범위 셋트만 낼 때는 끝내도 교과서 순서 그대로 둔다
   const done=mcHomeworkDone(s),last=loadLast(s.id),saved=loadRun(s.id),unit=s.chapterIds?.length>1?null:(options.diagnosisUnits||[]).find(u=>u.id===s.unitId),total=s.parts.reduce((n,p)=>n+p.items.length,0);
-  const [c,cd]=DUO_COLORS[3],sec=el('section','duo-unit'+(done?'':' homework'));sec.id='mc-homework-'+s.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
-  const banner=el('div','duo-banner');if(!done)banner.append(el('em','duo-pill',s===firstPending?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
-  banner.append(el('small','',(unit?.label||s.group)+' · '+s.name+(done&&last?' · 완료 '+last.score+' / '+last.max:'')),el('strong','',(unit?.readings||[]).join(' · ')||unit?.title||s.group));
+  const [c,cd]=DUO_COLORS[done?0:3],sec=el('section','duo-unit'+(done?' complete':' homework'));sec.id='mc-homework-'+s.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
+  const banner=el('div','duo-banner');banner.append(el('em','duo-pill',done?'✅ 완료 · '+last.score+' / '+last.max:s===firstPending?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
+  banner.append(el('small','',(unit?unit.label+' · ':'')+s.name),el('strong','',(unit?.readings||[]).join(' · ')||unit?.title||s.group));
   const go=el('button','duo-go',saved?'숙제 이어 하기':done?'다시 풀기 · '+total+'문제':'숙제로 시작하기 · '+total+'문제');go.type='button';go.id='mc-homework-start-'+s.id;
   go.onclick=()=>done?continueStudy(()=>{manualSelection=false;start(s,loadRun(s.id));}):launchStudy('homework',()=>{manualSelection=false;start(s,loadRun(s.id));});
+  // 추가 문제(extraOf): 숙제를 끝낸 셋트에만 버튼이 나온다.
+  const extra=done&&SETS.find(x=>x.extraOf===s.id);
+  if(extra){
+   const was=loadLast(extra.id),more=el('button','duo-go',loadRun(extra.id)?'추가 문제 이어 풀기':was?'✅ 추가 문제 완료 · '+was.score+' / '+was.max+' · 다시 풀기':'추가 문제 풀기 · '+extra.parts.reduce((n,p)=>n+p.items.length,0)+'문제');
+   more.type='button';more.id='mc-homework-start-'+extra.id;more.onclick=()=>continueStudy(()=>{manualSelection=false;start(extra,loadRun(extra.id));});banner.appendChild(more);go.classList.add('again');
+  }
   banner.appendChild(go);sec.appendChild(banner);wrap.appendChild(sec);
  }
  return !!firstPending;
@@ -867,13 +874,13 @@ function renderGuidedHome(){
 }
 function paintGuidedStatus(){guidedStatus.hidden=!guidedActive();if(!guidedActive())return;const model=learningState(),s=journeyUnit(model),chapter=journeyChapter(s),hard=isHardSet(run.set);const gains=awardJourneyRewards(model);
  // 문제 위 한 줄만 쓴다. 단원 진행·예상 정답률은 첫 화면에 있고, 진단 셋트는 챕터와 상관없어 챕터 표시도 뺀다.
- guidedStatus.replaceChildren(...run.set.diagnosisPlan?[]:[el('strong','',s.id+'단원 · '+(hard?'하드 난이도 · 선택 도전':model.phase==='supplement'?'보충 자료':(chapter.index+1)+'챕터 '+percent(chapter.progress*100)))]);
+ guidedStatus.replaceChildren(...run.set.diagnosisPlan||focusHomework?[]:[el('strong','',s.id+'단원 · '+(hard?'하드 난이도 · 선택 도전':model.phase==='supplement'?'보충 자료':(chapter.index+1)+'챕터 '+percent(chapter.progress*100)))]);
  const wallet=el('small','chapter-wallet');wallet.dataset.wallet='';guidedStatus.appendChild(wallet);refreshWallet();
  if(gains.length){const note=el('p','journey-earned','🎁 '+gains.join(' · '));$('#q-fb').appendChild(note);refreshWallet();}
  if(run?.list[run.idx]?._submitted&&!run.list[run.idx]?._evidencePhase&&!run.set.diagnosisPlan){$('#q-fb').appendChild(el('p','journey-cheer',journeyCheer(model,s)));}
 }
 function paintGuidedContinuation(){
- guidedContinue.hidden=!guidedActive();hardContinue.hidden=true;if(!guidedActive())return;
+ guidedContinue.hidden=!guidedActive()||focusHomework;hardContinue.hidden=true;if(guidedContinue.hidden)return;  // 시험범위 숙제만 낼 때는 학습 경로로 보내지 않는다
  const model=learningState(),target=model.next,unit=journeyUnit(model),hard=unit.hard;
  guidedContinue.textContent=target?(target.set.unitId!==run.set.unitId?target.set.unitId+'단원 숙제 시작하기':target.kind==='review'?'필수 복습하고 계속하기':model.phase==='supplement'?'단원 보충 자료 이어 하기':'다음 구간 계속하기'):'학습 현황으로';guidedContinue.onclick=()=>continueStudy(startGuided);
  if(hard?.unlocked&&hard.next&&!(hard.next.kind==='review'&&hard.next.set.id===run.set.id)){
@@ -1911,7 +1918,7 @@ if(options.guidedLearning&&global.HomeworkStudySession){
  document.addEventListener('click',event=>{if(event.target.closest?.('#student-logout'))studySession.end();},true);
 }
 renderStart();
-if(options.units){nextTypeButton.textContent='단원 문제 고르기';$('#e-home').textContent=guidedActive()?'학습 현황':'단원으로';}
+if(options.units){nextTypeButton.textContent='단원 문제 고르기';$('#e-home').textContent=focusHomework?'숙제 목록으로':guidedActive()?'학습 현황':'단원으로';}
 updateSync();
 loadCloudHistory();
 flush();
