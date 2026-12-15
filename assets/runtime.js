@@ -3613,7 +3613,7 @@ const mcHomeworkDone=s=>String(loadLast(s.id)?.at||'').slice(0,10)>=s.homeworkFr
 function renderMcHomework(wrap,diagnosisFrom=''){
  const list=mcHomework(),pending=list.find(s=>!mcHomeworkDone(s)),firstPending=pending&&pending.homeworkFrom>=diagnosisFrom?pending:null;
  if(focusHomework){const n=list.filter(mcHomeworkDone).length,sum=el('p','duo-sum'+(n===list.length?' all':''),n===list.length?'🎉 숙제 '+n+'개 모두 완료!':'숙제 '+n+' / '+list.length+' 완료');sum.setAttribute('role','status');wrap.appendChild(sum);}
- for(const s of focusHomework?list:[...list.filter(x=>!mcHomeworkDone(x)),...list.filter(mcHomeworkDone)]){  // 시험범위 셋트만 낼 때는 끝내도 교과서 순서 그대로 둔다
+ for(const s of [...list.filter(x=>!mcHomeworkDone(x)),...list.filter(mcHomeworkDone)]){  // 끝낸 숙제는 아래로
   const done=mcHomeworkDone(s),last=loadLast(s.id),saved=loadRun(s.id),unit=s.chapterIds?.length>1?null:(options.diagnosisUnits||[]).find(u=>u.id===s.unitId),total=s.parts.reduce((n,p)=>n+p.items.length,0);
   const [c,cd]=DUO_COLORS[done?0:3],sec=el('section','duo-unit'+(done?' complete':' homework'));sec.id='mc-homework-'+s.id;sec.style.setProperty('--c',c);sec.style.setProperty('--cd',cd);
   const banner=el('div','duo-banner');banner.append(el('em','duo-pill',done?'✅ 완료 · '+last.score+' / '+last.max:s===firstPending?'📌 오늘 숙제':'📌 숙제 · 다음 차례'));
